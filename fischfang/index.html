@@ -100,13 +100,13 @@ if (!window.THREE) {
 const $ = id => document.getElementById(id);
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 if (TOUCH) $('ctl').textContent = 'Zieh deinen Finger über das Wasser – das Netz folgt dir.';
-const S = 0.85;          // Taucher-Größe
-const FLOOR = -9;        // Meeresboden
+const S = 0.85;          // diver size
+const FLOOR = -9;        // sea floor
 const TAN = Math.tan(THREE.MathUtils.degToRad(25));
-const NET = new THREE.Vector3(1.35, 2.75, 0.35); // Netz relativ zum Taucher
+const NET = new THREE.Vector3(1.35, 2.75, 0.35); // net position relative to the diver
 let halfW = 10, halfH = 9.6, camY = 0, top = 9.6, minNetY = -4.7, ESC_Y = -6, speedK = 1;
 
-// ---------- Grundaufbau ----------
+// ---------- basic setup ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 $('stage').appendChild(renderer.domElement);
@@ -137,7 +137,7 @@ function limb(a, b, r, m) {
   return me;
 }
 
-// ---------- Meeresboden ----------
+// ---------- sea floor ----------
 {
   const geo = new THREE.PlaneGeometry(220, 80, 80, 30); geo.rotateX(-Math.PI / 2);
   const p = geo.attributes.position;
@@ -146,7 +146,7 @@ function limb(a, b, r, m) {
   const f = mesh(geo, mat(0xf0d28e, { roughness: 1 })); f.position.set(0, FLOOR, -25); scene.add(f);
 }
 
-// Seegras
+// seagrass
 const weeds = [];
 function weed(x, z, n, color) {
   const root = new THREE.Group(); root.position.set(x, FLOOR, z); scene.add(root);
@@ -161,7 +161,7 @@ function weed(x, z, n, color) {
 const greens = [0x3fae5a, 0x2f8f4e, 0x6cc24a, 0x1f7a55];
 for (let i = 0; i < 34; i++) weed(rnd(-38, 38), rnd(-30, -3), 5 + (Math.random() * 7 | 0), greens[i % 4]);
 
-// Korallen, Steine, Seesterne
+// corals, stones, starfish
 function coral(x, z, color) {
   const g = new THREE.Group(); g.position.set(x, FLOOR, z); const m = mat(color, { roughness: 0.8 });
   const br = (a, b, r) => g.add(limb(V(...a), V(...b), r, m));
@@ -186,7 +186,7 @@ function starfish(x, z, color) {
 }
 starfish(-5, 1, 0xff7a1a); starfish(6, 0, 0xff4f6d); starfish(1, -3, 0xffb020); starfish(-12, -2, 0xff4f6d); starfish(13, -1, 0xff7a1a);
 
-// Lichtstrahlen
+// light rays
 const rays = [];
 {
   const c = document.createElement('canvas'); c.width = 64; c.height = 256;
@@ -205,7 +205,7 @@ const rays = [];
   }
 }
 
-// Blasen
+// bubbles
 const bubGeo = new THREE.SphereGeometry(1, 10, 8);
 const bubMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, roughness: 0.1, metalness: 0.1 });
 const bubbles = [];
@@ -216,7 +216,7 @@ function bubble(x, y, z, r) {
   b.v = rnd(0.8, 2) + r * 2; b.ph = Math.random() * 6;
 }
 
-// ---------- Schildkröten ----------
+// ---------- turtles ----------
 const plateGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.08, 6);
 const turtles = [];
 function makeTurtle(o) {
@@ -255,7 +255,7 @@ makeTurtle({ z: -20, s: 2.2, y: -2, speed: 1.0 });
 makeTurtle({ z: -7, s: 0.9, y: 5, speed: 1.8 });
 makeTurtle({ z: -30, s: 2.6, y: 5, speed: 0.8 });
 
-// ---------- Fische ----------
+// ---------- fish ----------
 const COLORS = [0xff8a3d, 0xffd23f, 0xff5fa2, 0x4fd1ff, 0x9b6bff, 0x3ee08f, 0xff5a5a];
 const sphere = new THREE.SphereGeometry(1, 18, 14);
 const tailGeo = new THREE.ConeGeometry(0.5, 0.75, 4); tailGeo.rotateZ(-Math.PI / 2); tailGeo.translate(-0.3, 0, 0); tailGeo.scale(1, 1, 0.3);
@@ -289,7 +289,7 @@ function heading(f, vx, vy, dt) {
   f.roll += (f.rollTo - f.roll) * Math.min(1, dt * 9);
   f.g.rotation.set(f.roll, 0, f.ang, 'ZYX');
 }
-// Schwimmbahn: Wellen, Zickzack oder schräg quer durchs Bild
+// swim path: waves, zigzag or diagonally across the screen
 const tri = p => Math.asin(Math.sin(p)) * 2 / Math.PI;
 function fold(x, L) { const m = (((x + L) % (4 * L)) + 4 * L) % (4 * L); return m < 2 * L ? m - L : 3 * L - m; }
 function fishX(f) {
@@ -297,7 +297,7 @@ function fishX(f) {
   return fold(f.x0 + f.drift * f.t + osc * f.a1 + Math.sin(f.t * f.w2 + f.ph * 2) * f.a2, Math.max(2, halfW - 1));
 }
 
-// kleiner Fischschwarm im Hintergrund
+// small school of fish in the background
 const school = { g: new THREE.Group(), list: [], d: 1, x: -20 };
 for (let i = 0; i < 9; i++) {
   const f = makeFish(false, 0.32); f.off = V(rnd(-2, 2), rnd(-1.2, 1.2), rnd(-1, 1));
@@ -305,7 +305,7 @@ for (let i = 0; i < 9; i++) {
 }
 school.g.position.set(-20, 3, -15); scene.add(school.g);
 
-// ---------- Müll ----------
+// ---------- litter ----------
 function canvasTex(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   return new THREE.CanvasTexture(c);
@@ -317,7 +317,7 @@ function word(x, text, cx, cy, size) {
 }
 const silver = mat(0xd3d8de, { metalness: 0.75, roughness: 0.3 });
 
-// Chipstüte: zerknitterte Folientüte mit Schweißnähten oben und unten
+// crisp packet: crumpled foil bag with sealed seams at top and bottom
 const chipGeo = (() => {
   const w = 0.95, h = 1.3, g = new THREE.BoxGeometry(w, h, 0.4, 10, 14, 1), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -348,7 +348,7 @@ const chipMats = [['#f0483e', '#a8161b'], ['#2f8fe8', '#0d3f96'], ['#f5a623', '#
   return [silver, silver, silver, silver, face, face];
 });
 
-// Getränkedose mit Delle
+// drink can with a dent
 const canGeo = (() => {
   const g = new THREE.CylinderGeometry(0.3, 0.3, 0.85, 20, 8), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -366,12 +366,12 @@ const labelTex = (bg, band, text) => canvasTex(256, 128, (x, w, h) => {
 const canMats = [['#e0352b', '#ffffff', 'LIMO'], ['#1fa35a', '#ffe14a', 'SODA']].map(([a, b, t]) =>
   [new THREE.MeshStandardMaterial({ map: labelTex(a, b, t), metalness: 0.6, roughness: 0.3 }), silver, silver]);
 
-// Plastikflasche
+// plastic bottle
 const bottleGeo = new THREE.LatheGeometry([[0, -0.62], [0.2, -0.62], [0.27, -0.55], [0.27, -0.3], [0.245, -0.26], [0.27, -0.22], [0.27, 0.2], [0.24, 0.33], [0.13, 0.52], [0.1, 0.56], [0.1, 0.72]].map(([x, y]) => new THREE.Vector2(x, y)), 18);
 const petMat = new THREE.MeshStandardMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.5, roughness: 0.08, side: THREE.DoubleSide });
 const bottleLabel = new THREE.MeshStandardMaterial({ map: labelTex('#2a7de1', '#9fd4ff', 'WASSER'), roughness: 0.6 });
 
-// Plastiktüte
+// plastic bag
 const sackGeo = (() => {
   const g = new THREE.SphereGeometry(1, 14, 12), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -382,7 +382,7 @@ const sackGeo = (() => {
 })();
 const sackMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, roughness: 0.25, side: THREE.DoubleSide, depthWrite: false });
 
-// Becher mit Deckel und Strohhalm
+// cup with lid and straw
 const cupMat = [new THREE.MeshStandardMaterial({ map: labelTex('#ffffff', '#e0352b', ''), roughness: 0.7 }), mat(0xffffff), mat(0xffffff)];
 
 const trashKinds = [
@@ -411,7 +411,7 @@ const trashKinds = [
   }
 ];
 
-// ---------- Taucher ----------
+// ---------- diver ----------
 const diver = new THREE.Group(); diver.scale.setScalar(S); scene.add(diver);
 const suit = mat(0xe4473b), dark = mat(0x23293a), skin = mat(0xf3c29d), yellow = mat(0xffd23f), hairM = mat(0x6b3e1f);
 {
@@ -435,24 +435,24 @@ const head = new THREE.Group(); head.position.y = 1.35; diver.add(head);
   const mouth = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.14, 12), dark); mouth.rotation.x = Math.PI / 2; mouth.position.set(0, -0.2, 0.47); head.add(mouth);
   head.add(limb(V(0.42, -0.05, 0.25), V(0.5, 0.75, 0.05), 0.06, yellow));
 }
-// rechter Arm hält das Netz
+// right arm holds the net
 const hand = V(1.05, 1.05, 0.3);
 diver.add(limb(V(0.5, 0.45, 0), V(0.95, 0.5, 0.2), 0.17, suit));
 diver.add(limb(V(0.95, 0.5, 0.2), hand, 0.15, suit));
 { const h = mesh(new THREE.SphereGeometry(0.17, 12, 10), dark); h.position.copy(hand); diver.add(h); }
-// linker Arm paddelt
+// left arm paddles
 const armL = new THREE.Group(); armL.position.set(-0.5, 0.45, 0); diver.add(armL);
 armL.add(limb(V(0, 0, 0), V(-0.45, -0.5, 0.15), 0.17, suit));
 armL.add(limb(V(-0.45, -0.5, 0.15), V(-0.4, -1.05, 0.25), 0.15, suit));
 { const h = mesh(new THREE.SphereGeometry(0.17, 12, 10), dark); h.position.set(-0.4, -1.1, 0.25); armL.add(h); }
-// Beine mit Flossen
+// legs with flippers
 const legs = [-1, 1].map(s => {
   const pv = new THREE.Group(); pv.position.set(0.27 * s, -0.75, 0); diver.add(pv);
   pv.add(limb(V(0, 0, 0), V(0.05 * s, -1.0, 0), 0.2, suit));
   const flip = mesh(sphere, yellow); flip.scale.set(0.3, 0.65, 0.09); flip.position.set(0.06 * s, -1.6, 0.12); flip.rotation.x = -0.35; pv.add(flip);
   return pv;
 });
-// Netz
+// net
 const netG = new THREE.Group(); netG.position.copy(NET); netG.rotation.x = 0.6; diver.add(netG);
 const ring = mesh(new THREE.TorusGeometry(1.15, 0.09, 10, 40), mat(0xff7a1a, { roughness: 0.4 })); ring.rotation.x = Math.PI / 2; netG.add(ring);
 {
@@ -462,7 +462,7 @@ const ring = mesh(new THREE.TorusGeometry(1.15, 0.09, 10, 40), mat(0xff7a1a, { r
 }
 diver.add(limb(hand, V(NET.x + 1.15, NET.y, NET.z), 0.07, mat(0xb07a3c)));
 
-// ---------- Spielzustand ----------
+// ---------- game state ----------
 const TOTAL = 150;
 let score = 0, caught = 0, best = 0, level = 1, playing = false, won = false, soundOn = true;
 let recordShown = false, trashWarned = false, hinted = false;
@@ -480,7 +480,7 @@ function note(text, sec) {
   clearTimeout(noteTO); noteTO = setTimeout(() => { h.style.opacity = 0; }, sec * 1000);
 }
 
-// Ton
+// sound
 let ac = null;
 function tone(f, d = 0.18, type = 'triangle', vol = 0.16, when = 0, slide = 1.5) {
   if (!ac || !soundOn) return;
@@ -565,7 +565,7 @@ function spawnTrash() {
   if (!trashWarned) { trashWarned = true; banner('Achtung, Müll! Nicht fangen!'); }
 }
 
-// ---------- Steuerung ----------
+// ---------- controls ----------
 function toWorld(cx, cy) {
   const r = renderer.domElement.getBoundingClientRect();
   return [((cx - r.left) / r.width * 2 - 1) * halfW, camY - ((cy - r.top) / r.height * 2 - 1) * halfH];
@@ -613,7 +613,7 @@ $('snd').addEventListener('click', () => {
   if (soundOn && !ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
 });
 
-// Vollbild
+// fullscreen
 {
   const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
   const isFs = () => document.fullscreenElement || document.webkitFullscreenElement;
@@ -626,7 +626,7 @@ $('snd').addEventListener('click', () => {
   });
 }
 
-// ---------- Größe ----------
+// ---------- size ----------
 function resize() {
   const w = innerWidth, h = innerHeight, a = w / h;
   renderer.setSize(w, h); camera.aspect = a;
@@ -638,7 +638,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-// ---------- Spielschleife ----------
+// ---------- game loop ----------
 let last = performance.now(), time = 0, netJiggle = 0;
 function update(dt) {
   time += dt;
@@ -675,7 +675,7 @@ function update(dt) {
     if (b.m.position.y > top + 3) { b.alive = false; b.m.visible = false; }
   }
 
-  // Taucher
+  // diver
   if (playing) {
     const kx = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0);
     const ky = (keys.arrowup || keys.w ? 1 : 0) - (keys.arrowdown || keys.s ? 1 : 0);
@@ -700,7 +700,7 @@ function update(dt) {
     for (let i = 0; i < 3; i++) { head.localToWorld(tmp.set(0.1, -0.15, 0.55)); bubble(tmp.x + rnd(-0.1, 0.1), tmp.y + i * 0.25, tmp.z, rnd(0.07, 0.13)); }
   }
 
-  // Fische
+  // fish
   if (playing) {
     spawnT -= dt;
     if (spawnT <= 0) { spawnFish(); spawnT = Math.max(0.55, 1.9 - level * 0.15) * rnd(0.7, 1.3); }
@@ -720,7 +720,7 @@ function update(dt) {
     }
     if (!playing) continue;
     t.y += t.vy * dt; t.x = t.x0 + Math.sin(time * t.freq + t.ph) * t.amp;
-    if (t.flutter) { // Tüten flattern und schaukeln
+    if (t.flutter) { // bags flutter and sway
       const w = time * t.freq + t.ph;
       t.g.rotation.set(Math.sin(w * 1.3) * 0.35, Math.sin(w * 0.8) * 0.9, t.tilt + Math.cos(w) * 0.55);
     } else { t.g.rotation.z += t.spin * dt; t.g.rotation.x += t.spin * 0.6 * dt; }
@@ -773,7 +773,7 @@ function loop(now) {
   renderer.render(scene, camera);
 }
 
-// Zustand bei Neuladen behalten
+// keep the state across a reload
 window.claude?.hot?.snapshot?.(() => ({ score, caught }));
 function boot(d) {
   caught = (d && d.caught) | 0; score = (d && d.score) | 0;

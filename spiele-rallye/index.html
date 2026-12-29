@@ -122,7 +122,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 $('stage').appendChild(renderer.domElement);
 let scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.1, 500);
 
-// ---------- Helfer ----------
+// ---------- helpers ----------
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], clamp = THREE.MathUtils.clamp;
 const P = (x, y, z) => new THREE.Vector3(x, y, z);
 const mats = new Map();
@@ -136,7 +136,7 @@ const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), C = (a, b, h, s = 16) => 
 const S = (r, w = 16, h = 12) => new THREE.SphereGeometry(r, w, h), K = (r, h, s = 10) => new THREE.ConeGeometry(r, h, s), D = r => new THREE.DodecahedronGeometry(r, 0);
 const CAP = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10);
 const flat = c => M(c, { flatShading: true, roughness: 1 });
-// Hochformat (Handy): Blickwinkel weiter machen, damit links und rechts genug von der Strecke zu sehen ist
+// portrait (phone): widen the view so enough of the track shows on the left and right
 const fitFov = f => { const a = innerWidth / innerHeight; return a >= 0.6 ? f : 2 * Math.atan(Math.tan(f * Math.PI / 360) * 0.6 / a) * 180 / Math.PI; };
 
 function newScene(bg, near, far, fov = 55) {
@@ -147,7 +147,7 @@ function newScene(bg, near, far, fov = 55) {
   camera = new THREE.PerspectiveCamera(fov, innerWidth / innerHeight, 0.1, 500);
 }
 
-// ---------- Modelle ----------
+// ---------- models ----------
 const FOOD = {
   apple: g => { put(g, S(0.42), 0xe53935).scale.y = 0.9; put(g, C(0.03, 0.03, 0.25, 6), 0x6b3e1f, 0, 0.45, 0); put(g, S(0.13, 8, 6), 0x43a047, 0.13, 0.5, 0).scale.set(1, 0.3, 0.6); },
   banana: g => { put(g, new THREE.TorusGeometry(0.4, 0.13, 8, 14, Math.PI * 0.85), 0xffd54a, 0, 0.25, 0).rotation.z = Math.PI * 1.08; },
@@ -178,7 +178,7 @@ const MID = ['patty', 'cheese', 'salad', 'tomato', 'gurke'];
 function layer(kind, p) { const g = grp(p); LAYER[kind].mk(g); return g; }
 function burgerModel(p) { const g = grp(p); let y = 0; for (const k of ['bunB', 'patty', 'cheese', 'salad', 'tomato', 'bunT']) { layer(k, g).position.y = y; y += LAYER[k].h; } return g; }
 
-function makeKart(color, helmet) { // fährt in Richtung -z
+function makeKart(color, helmet) { // drives towards -z
   const g = grp();
   put(g, B(1.5, 0.4, 2.5), color, 0, 0.5, 0); put(g, B(1.0, 0.3, 0.8), color, 0, 0.5, -1.5); put(g, B(1.7, 0.12, 0.3), 0x23293a, 0, 0.42, -1.95);
   put(g, B(1.1, 0.7, 0.2), 0x23293a, 0, 1.0, 0.7); put(g, B(1.6, 0.1, 0.45), color, 0, 1.25, 1.2);
@@ -188,7 +188,7 @@ function makeKart(color, helmet) { // fährt in Richtung -z
   put(g, new THREE.SphereGeometry(0.34, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), helmet, 0, 1.68, 0.15);
   return g;
 }
-function makeKid() { // läuft in Richtung -z
+function makeKid() { // runs towards -z
   const g = grp(); g.body = grp(g);
   put(g.body, CAP(0.36, 0.55), 0x2a7de1, 0, 1.2, 0); put(g.body, S(0.34), 0xf3c29d, 0, 1.95, 0);
   put(g.body, new THREE.SphereGeometry(0.37, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), 0xe53935, 0, 2.0, 0); put(g.body, B(0.5, 0.06, 0.3), 0xe53935, 0, 2.0, -0.42);
@@ -205,7 +205,7 @@ function makeFish(color) { // schwimmt in Richtung +x
   for (const s of [1, -1]) { put(g, S(0.17, 10, 8), 0xffffff, 0.55, 0.15, 0.3 * s); put(g, S(0.09, 8, 6), 0x111111, 0.62, 0.16, 0.42 * s); }
   g.scale.setScalar(0.62); return g;
 }
-function makeMouse() { // läuft in Richtung -z
+function makeMouse() { // runs towards -z
   const g = grp();
   put(g, S(0.45), 0x9aa0a8, 0, 0.4, 0).scale.set(0.8, 0.75, 1.25); put(g, S(0.28), 0x9aa0a8, 0, 0.45, -0.6).scale.set(0.9, 0.9, 1.2);
   put(g, S(0.07, 6, 4), 0xff8fa3, 0, 0.42, -0.95);
@@ -214,7 +214,7 @@ function makeMouse() { // läuft in Richtung -z
   g.carry = put(g, C(0.32, 0.32, 0.26, 3), 0xffc928, 0, 0.95, 0.1); g.carry.visible = false;
   return g;
 }
-function makeCat() { // läuft in Richtung -z
+function makeCat() { // runs towards -z
   const g = grp();
   put(g, S(0.7), 0xf39a2b, 0, 0.75, 0).scale.set(0.85, 0.8, 1.45); put(g, S(0.52), 0xf39a2b, 0, 1.2, -1.0);
   for (const s of [-1, 1]) {
@@ -232,7 +232,7 @@ function finishArch(half) {
   return g;
 }
 
-// ---------- Eingabe ----------
+// ---------- input ----------
 const keys = { L: 0, R: 0, U: 0, D: 0 }, presses = [], ptr = { x: 0, y: 0, active: false };
 const KEYMAP = { arrowleft: 'L', a: 'L', arrowright: 'R', d: 'R', arrowup: 'U', w: 'U', ' ': 'U', arrowdown: 'D', s: 'D' };
 addEventListener('keydown', e => {
@@ -251,7 +251,7 @@ cv.addEventListener('pointerup', e => {
 });
 for (const b of $('pad').querySelectorAll('button')) b.addEventListener('pointerdown', () => { if (playing) presses.push(b.dataset.k); });
 
-// ---------- Spielzustand, Ton, Anzeigen ----------
+// ---------- game state, sound, display ----------
 const ORDER = ['race', 'run', 'dive', 'mice', 'burger'], pts = n => n + (n === 1 ? ' Punkt' : ' Punkte');
 let score = 0, base = 0, stagePts = 0, best = 0, playing = false, paused = false, stage = null, stageId = null, rally = false, idx = 0, soundOn = true, ac = null, time = 0;
 try { best = +localStorage.getItem('spiele-rallye-rekord') || 0; } catch (e) {}
@@ -284,10 +284,10 @@ let bannerTO = 0, noteTO = 0;
 function banner(text) { const b = $('banner'); b.textContent = text; b.classList.add('on'); clearTimeout(bannerTO); bannerTO = setTimeout(() => b.classList.remove('on'), 1800); }
 function note(text, sec) { const h = $('hint'); h.textContent = text; h.style.opacity = 1; clearTimeout(noteTO); noteTO = setTimeout(() => { h.style.opacity = 0; }, sec * 1000); }
 
-// ---------- Die fünf Spiele ----------
+// ---------- the five games ----------
 const STAGES = {};
 
-// 1) Rennen
+// 1) race
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 STAGES.race = { title: 'Rennen', hint: TOUCH ? 'Tippe oder zieh nach links und rechts zum Lenken. Sammle Essen, weiche den Hütchen aus!' : 'Lenke mit Maus oder Pfeiltasten. Sammle Essen, weiche den Hütchen aus!', make() {
   newScene(0x8fd3ff, 70, 185);
@@ -355,7 +355,7 @@ STAGES.race = { title: 'Rennen', hint: TOUCH ? 'Tippe oder zieh nach links und r
   };
 } };
 
-// 2) Laufen durch die Berge
+// 2) run through the mountains
 STAGES.run = { title: 'Laufen', hint: TOUCH ? 'Tippe auf die Pfeile oder wische: zur Seite, springen und ducken!' : 'Pfeiltasten oder Pfeile anklicken: zur Seite, springen und ducken!', pad: true, make() {
   newScene(0xbfe3ff, 55, 150);
   put(scene, new THREE.PlaneGeometry(700, 700), 0xc9a26b, 0, -0.06, 0).rotation.x = -Math.PI / 2;
@@ -368,7 +368,7 @@ STAGES.run = { title: 'Laufen', hint: TOUCH ? 'Tippe auf die Pfeile oder wische:
     loop.push({ g, tx: s * rnd(8, 12.5), z: -rnd(0, LEN) });
   }
   for (let i = 0; i < 10; i++) { const g = grp(scene), h = rnd(26, 40); put(g, K(17, h, 6), flat(0x8d7a6a), 0, h / 2, 0); put(g, K(5.2, h * 0.3, 6), flat(0xffffff), 0, h * 0.86, 0); loop.push({ g, tx: (i % 2 ? 1 : -1) * rnd(30, 58), z: -i * 16 }); }
-  for (let i = 0; i < 3; i++) { // Felsentore: hier läuft man unter dem Berg durch
+  for (let i = 0; i < 3; i++) { // rock arches: here you run under the mountain
     const g = grp(scene), c = flat(0x8a6a4c);
     put(g, B(4, 9, 4), c, -7.6, 4.5, 0); put(g, B(4, 9, 4), c, 7.6, 4.5, 0); put(g, B(20, 4, 4.6), c, 0, 10.5, 0); put(g, D(3), c, -4, 12.5, 0); put(g, D(3.6), c, 3, 13, 0);
     loop.push({ g, tx: 0, z: -20 - i * (LEN / 3) });
@@ -427,7 +427,7 @@ STAGES.run = { title: 'Laufen', hint: TOUCH ? 'Tippe auf die Pfeile oder wische:
   };
 } };
 
-// 3) Tauchen
+// 3) dive
 STAGES.dive = { title: 'Tauchen', hint: TOUCH ? 'Zieh das Netz mit dem Finger und fang die Fische – aber keinen Müll!' : 'Bewege das Netz mit Maus oder Pfeiltasten und fang die Fische – aber keinen Müll!', make() {
   newScene(0x1690c4, 26, 80, 50); camera.position.set(0, 0, 22); camera.lookAt(0, 0, 0);
   const HH = Math.tan(25 * Math.PI / 180) * 22, T = 40, fish = [], trash = [], weeds = [];
@@ -435,12 +435,12 @@ STAGES.dive = { title: 'Tauchen', hint: TOUCH ? 'Zieh das Netz mit dem Finger un
   put(scene, new THREE.PlaneGeometry(240, 70), 0xf0d28e, 0, -9.6, -22).rotation.x = -Math.PI / 2;
   for (let i = 0; i < 24; i++) { const h = rnd(3, 7); weeds.push(put(scene, K(0.4, h, 6), pick([0x3fae5a, 0x2f8f4e, 0x6cc24a]), rnd(-30, 30), -9.6 + h / 2, rnd(-25, -3))); }
   for (let i = 0; i < 8; i++) put(scene, S(rnd(0.6, 1.3), 12, 8), pick([0xff6f91, 0xff9f43, 0xc56cf0]), rnd(-26, 26), -9.6, rnd(-22, -3));
-  const tu = grp(scene, -20, 3, -12); // Schildkröte im Hintergrund
+  const tu = grp(scene, -20, 3, -12); // turtle in the background
   put(tu, new THREE.SphereGeometry(1.4, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), flat(0x8a7434)).scale.set(1.3, 0.7, 1); put(tu, S(1.3, 12, 6), 0xe6cf86).scale.set(1.25, 0.15, 0.95);
   put(tu, S(0.5), 0x92c46c, 2.1, 0.2, 0); const flips = [];
   for (const [fx, fz, l] of [[0.9, 1.2, 1], [0.9, -1.2, 1], [-1.3, 0.9, 0.6], [-1.3, -0.9, 0.6]]) { const f = put(tu, S(1, 8, 6), 0x92c46c, fx, 0, fz); f.scale.set(0.4 * l, 0.08, 0.9 * l); flips.push(f); }
   tu.rotation.x = 0.4; tu.scale.setScalar(1.4);
-  const dv = grp(scene); // Taucher
+  const dv = grp(scene); // diver
   put(dv, CAP(0.5, 0.9), 0xe4473b); put(dv, S(0.45), 0xf3c29d, 0, 1.3, 0); put(dv, B(0.75, 0.32, 0.2), 0x23293a, 0, 1.36, 0.38);
   put(dv, B(0.62, 0.22, 0.06), M(0x9fe8ff, { transparent: true, opacity: 0.5 }), 0, 1.36, 0.49); put(dv, CAP(0.28, 0.8), 0xffd23f, 0, 0.2, -0.5);
   const legs = [-1, 1].map(s => { const p = grp(dv, 0.25 * s, -0.8, 0); put(p, CAP(0.18, 0.8), 0xe4473b, 0, -0.55, 0); put(p, S(1, 10, 8), 0xffd23f, 0, -1.4, 0.1).scale.set(0.28, 0.6, 0.09); return p; });
@@ -490,7 +490,7 @@ STAGES.dive = { title: 'Tauchen', hint: TOUCH ? 'Zieh das Netz mit dem Finger un
   };
 } };
 
-// 4) Mäuse fangen
+// 4) catch the mice
 STAGES.mice = { title: 'Mäuse fangen', hint: TOUCH ? 'Du bist die Katze! Tippe, wo sie hinlaufen soll, und fang die Mäuse, bevor sie den Käse klauen.' : 'Du bist die Katze! Lenke mit Maus oder Pfeiltasten und fang die Mäuse, bevor sie den Käse klauen.', make() {
   newScene(0xf6e3bd, 60, 140); camera.position.set(0, 18, 11); camera.lookAt(0, 0, 1);
   const T = 40, BZ = 7, mice = [], ray = new THREE.Raycaster(), floor = new THREE.Plane(P(0, 1, 0), 0), hit = P(0, 0, 0);
@@ -539,7 +539,7 @@ STAGES.mice = { title: 'Mäuse fangen', hint: TOUCH ? 'Du bist die Katze! Tippe,
   };
 } };
 
-// 5) Burger bauen
+// 5) build burgers
 STAGES.burger = { title: 'Burger bauen', hint: TOUCH ? 'Zieh das Tablett mit dem Finger. Fang die Zutaten der Reihe nach – die gelbe Zeile ist dran!' : 'Lenke mit Maus oder Pfeiltasten. Fang die Zutaten der Reihe nach – die gelbe Zeile ist dran!', recipe: true, make() {
   newScene(0xffe9c7, 45, 130); camera.position.set(0, 6, 17); camera.lookAt(0, 5, 0);
   const T = 50, HHB = Math.tan(27.5 * Math.PI / 180) * 17, items = [], flying = [];
@@ -597,7 +597,7 @@ STAGES.burger = { title: 'Burger bauen', hint: TOUCH ? 'Zieh das Tablett mit dem
   };
 } };
 
-// ---------- Startbild ----------
+// ---------- start screen ----------
 let show = null;
 function showcase() {
   newScene(0x62c7f5, 40, 120); camera.position.set(0, 3.6, 10); camera.lookAt(0, 1.7, 0);
@@ -613,7 +613,7 @@ function showcase() {
   show = { b, ring, fishG, kid };
 }
 
-// ---------- Ablauf und Menü ----------
+// ---------- flow and menu ----------
 let goAction = null;
 function menu(title, text, btn, action, o = {}) {
   $('mtitle').textContent = title; $('mtext').textContent = text; $('go').textContent = btn; goAction = action;
@@ -682,7 +682,7 @@ function loop(now) {
   renderer.render(scene, camera);
 }
 
-// Zustand bei Neuladen behalten
+// keep the state across a reload
 window.claude?.hot?.snapshot?.(() => ({ score: base, rally, idx }));
 function boot(d) {
   resize(); mainMenu();
