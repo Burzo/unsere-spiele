@@ -112,6 +112,7 @@ footer{max-width:1100px; margin:30px auto 0; text-align:center; color:var(--soft
 
 <script>
 const GAMES = [
+  { dir: 'nachtaufzug', title: 'Nachtaufzug', tag: 'Gruselig · ab 10', spooky: true, text: 'Nachts im alten Haus fährst du mit dem Aufzug zum Dach: Lass alle Menschen herein, aber schließ die Tür, bevor ein Monster hereinkommt.' },
   { dir: 'spiele-rallye', title: 'Super-Spiele-Rallye', tag: '5 Spiele in einem', text: 'Fahr ein Kart-Rennen, lauf durch die Berge, fang Fische und Mäuse und stapel den größten Burger – fünf Spiele in einer Rallye!' },
   { dir: 'messer-salto', title: 'Messer-Salto', text: 'Tippe, damit das Messer Saltos schlägt, von Dach zu Dach springt und Obst, Torten und Chipstüten zerschneidet – aber pass auf die rosa Stacheln auf!' },
   { dir: 'affenflucht', title: 'Die große Affenflucht', text: 'Hilf dem Affen, aus dem Zoo zu fliehen: Renn durch die Stadt, sammle Bananen und spring über verrückte Hindernisse bis zur großen Brücke!' },
@@ -125,7 +126,6 @@ const GAMES = [
   { dir: 'naschmonster-fahrt', title: 'Naschmonster-Fahrt', text: 'Lenk das kleine Naschmonster durch eine bunte Süßigkeiten-Welt, sammle Bonbons und Donuts und weich Mauern und Bomben aus!' },
   { dir: 'naschmonster-sprint', title: 'Naschmonster-Sprint', text: 'Hüpf mit dem kleinen Naschmonster über Lakritz-Stacheln und Chilis und sammle so viele Süßigkeiten, wie du kannst!' },
   { dir: 'tic-tac-toe', title: 'Tafel-Tic-Tac-Toe', tag: 'Zu zweit', text: 'Spiel Tic-Tac-Toe auf der Schultafel – zu zweit oder gegen den Computer!' },
-  { dir: 'nachtaufzug', title: 'Nachtaufzug', tag: 'Gruselig · ab 10', spooky: true, text: 'Nachts im alten Haus fährst du mit dem Aufzug zum Dach: Lass alle Menschen herein, aber schließ die Tür, bevor ein Monster hereinkommt.' }
 ];
 const list = document.getElementById('games');
 for (const g of GAMES) {
