@@ -2,7 +2,7 @@
 // Our own files: answer from the store at once and fetch a fresh copy in the background (the next start gets it).
 // Libraries and fonts from other sites: from the store, or fetched once and then stored.
 // Raise VERSION when a change must reach everyone at once.
-const VERSION = 'spiele-v1';
+const VERSION = 'spiele-v2';
 const GAMES = ['spiele-rallye', 'messer-salto', 'affenflucht', 'donut-flucht', 'katz-und-duesenmaus', 'katzen-kart', 'boba-nyan-cafe',
   'fischfang', 'schaedlings-alarm', 'naschmonster-kart', 'naschmonster-fahrt', 'naschmonster-sprint', 'tic-tac-toe', 'nachtaufzug'];
 const OWN = ['./', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png', 'icons/icon-32.png',
