@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Super-Spiele-Rallye</title>
+<meta name="claude:search" content="Eine 3D-Spielesammlung für Kinder mit fünf Minispielen: ein Kart-Rennen, ein Lauf durch die Berge mit Springen und Ducken, Tauchen und Fische fangen, als Katze Mäuse fangen und Burger aus fallenden Zutaten stapeln. Man sammelt Essen und Punkte, spielt alles nacheinander als Rallye oder einzeln. Gesteuert wird mit Finger, Maus oder Pfeiltasten, gebaut mit Three.js.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#62c7f5;font-family:Fredoka,system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+#stage{position:fixed;inset:0}
+canvas{display:block}
+.hud{position:fixed;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none;z-index:2}
+.pill{background:rgba(20,30,60,.62);border:2px solid rgba(255,255,255,.35);border-radius:22px;padding:6px 16px}
+.pill b{font-size:32px;line-height:1;display:block}
+.pill span{font-size:14px;opacity:.9;display:block}
+#mid{flex:1;max-width:340px;text-align:center}
+#mid b{font-size:20px}
+.track{height:12px;border-radius:99px;background:rgba(255,255,255,.25);margin-top:6px;overflow:hidden}
+#bar{height:100%;width:0;background:#ffd23f;border-radius:99px}
+.btns{display:flex;gap:8px;pointer-events:auto;flex:none}
+button{font:600 18px Fredoka,system-ui,sans-serif;color:#1b2440;background:#ffd23f;border:0;border-radius:999px;min-height:44px;min-width:44px;padding:0 18px;cursor:pointer;box-shadow:0 4px 0 #c99a10}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #c99a10}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button.light{background:rgba(255,255,255,.92);box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.btns button,#pad button{padding:0;width:48px;height:48px;display:grid;place-items:center}
+button svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+#snd.off .wave,#snd:not(.off) .mute{display:none}
+#menu{position:fixed;inset:0;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:rgba(20,30,60,.3);overflow:auto;touch-action:pan-y}
+.card{max-width:520px;text-align:center;background:rgba(24,36,74,.86);border:3px solid rgba(255,255,255,.4);border-radius:30px;padding:24px 22px 26px}
+h1{font-size:44px;line-height:1.05;margin:0 0 10px;color:#ffd23f;text-shadow:0 3px 0 #b3540f}
+.card p{font-size:18px;line-height:1.4;margin:0 0 6px}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+#go{font-size:24px;padding:0 32px;min-height:60px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:16px}
+.tiles button{border-radius:18px;min-height:56px;font-size:17px;padding:0 8px}
+#banner{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%) scale(.4);font-size:clamp(30px,8vw,60px);font-weight:700;color:#ffd23f;text-shadow:0 4px 0 #b3540f,0 0 24px rgba(0,0,0,.35);opacity:0;pointer-events:none;white-space:nowrap;transition:transform .4s cubic-bezier(.3,1.6,.5,1),opacity .3s}
+#banner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.pop{position:fixed;font-size:34px;font-weight:700;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.4);pointer-events:none;animation:up .9s ease-out forwards}
+.pop.gold{color:#ffd23f;font-size:42px}.pop.bad{color:#ff6b6b;font-size:42px}
+@keyframes up{from{transform:translate(-50%,-50%) scale(.6);opacity:1}to{transform:translate(-50%,-170%) scale(1.25);opacity:0}}
+#hint{position:fixed;bottom:calc(88px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:17px;background:rgba(20,30,60,.7);padding:8px 18px;border-radius:22px;pointer-events:none;text-align:center;max-width:92vw;transition:opacity .6s;opacity:0}
+#pad{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));left:calc(14px + env(safe-area-inset-left));right:calc(14px + env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+#pad>div{display:flex;gap:12px;pointer-events:auto}
+#pad .ud{flex-direction:column}
+body.pad #hint{bottom:calc(172px + env(safe-area-inset-bottom))}
+#pad button{width:64px;height:64px}
+#pad svg{width:34px;height:34px}
+#recipe{position:fixed;left:calc(12px + env(safe-area-inset-left));top:calc(92px + env(safe-area-inset-top));margin:0;padding:8px 12px;list-style:none;background:rgba(20,30,60,.62);border:2px solid rgba(255,255,255,.35);border-radius:18px;font-size:16px;pointer-events:none}
+#recipe li{display:flex;align-items:center;gap:8px;padding:2px 4px;border-radius:8px;opacity:.75}
+#recipe i{width:22px;height:12px;border-radius:6px;flex:none;border:1px solid rgba(255,255,255,.5)}
+#recipe li.ok{opacity:.4;text-decoration:line-through}
+#recipe li.next{opacity:1;background:#ffd23f;color:#1b2440;font-weight:700}
+#err{position:fixed;inset:0;display:grid;place-items:center;font-size:20px;padding:20px;text-align:center}
+@media (max-width:560px){.pill b{font-size:24px}#mid b{font-size:16px}.pill{padding:5px 11px}.btns button{width:44px;height:44px}.btns{gap:5px}h1{font-size:34px}#recipe{font-size:14px;top:calc(84px + env(safe-area-inset-top))}}
+@media (orientation:landscape) and (max-height:500px){#menu{padding:max(8px,env(safe-area-inset-top)) calc(172px + env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) calc(92px + env(safe-area-inset-left))}.card{max-width:520px;padding:14px 18px 16px;border-radius:24px}h1{font-size:30px;margin-bottom:6px}.card p{font-size:16px;line-height:1.35}.row{margin-top:10px}#go{min-height:52px;font-size:22px}.tiles{margin-top:10px;gap:8px;grid-template-columns:repeat(3,1fr)}.tiles button{min-height:46px;font-size:15px;line-height:1.1}body.pad #hint{bottom:calc(14px + env(safe-area-inset-bottom));max-width:calc(100vw - 400px)}}
+@media (prefers-reduced-motion:reduce){.pop{animation-duration:.01s}#banner{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<div class="hud">
+  <div class="pill"><b id="score">0</b><span>Punkte</span></div>
+  <div class="pill" id="mid" hidden><b id="sname">Rennen</b><div class="track"><div id="bar"></div></div></div>
+  <div class="btns">
+    <button class="light" id="fs" aria-label="Vollbild an oder aus" title="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="light" id="snd" aria-label="Ton an oder aus" title="Ton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/><path class="mute" d="M17 9l5 6M22 9l-5 6"/></svg></button>
+    <button class="light" id="pause" aria-label="Pause" title="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="3.6"/></svg></button>
+  </div>
+</div>
+
+<ul id="recipe" hidden></ul>
+<div id="banner"></div>
+<div id="hint"></div>
+<div id="pad" hidden>
+  <div class="lr">
+    <button class="light" data-k="L" aria-label="Nach links"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="light" data-k="R" aria-label="Nach rechts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <div class="ud">
+    <button data-k="U" aria-label="Springen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg></button>
+    <button data-k="D" aria-label="Ducken"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
+  </div>
+</div>
+
+<div id="menu">
+  <div class="card">
+    <h1 id="mtitle">Super-Spiele-Rallye</h1>
+    <p id="mtext">Fünf Spiele in einem: Rennen fahren, durch die Berge laufen, tauchen, Mäuse fangen und Burger bauen!</p>
+    <div class="row"><button id="go">Alles spielen!</button></div>
+    <div class="tiles" id="tiles">
+      <button class="light" data-s="race">Rennen</button>
+      <button class="light" data-s="run">Laufen</button>
+      <button class="light" data-s="dive">Tauchen</button>
+      <button class="light" data-s="mice">Mäuse fangen</button>
+      <button class="light" data-s="burger">Burger bauen</button>
+    </div>
+    <div class="row"><button class="light" id="home" hidden>Hauptmenü</button></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+{
+if (!window.THREE) {
+  document.body.insertAdjacentHTML('beforeend', '<div id="err">Das Spiel konnte nicht geladen werden. Bitte Seite neu laden.</div>');
+} else {
+const $ = id => document.getElementById(id);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+$('stage').appendChild(renderer.domElement);
+let scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.1, 500);
+
+// ---------- Helfer ----------
+const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], clamp = THREE.MathUtils.clamp;
+const P = (x, y, z) => new THREE.Vector3(x, y, z);
+const mats = new Map();
+const M = (c, o) => {
+  if (o) return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.7 }, o));
+  let m = mats.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }); mats.set(c, m); } return m;
+};
+const put = (p, geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, typeof m === 'number' ? M(m) : m); o.position.set(x, y, z); p.add(o); return o; };
+const grp = (p, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); if (p) p.add(g); return g; };
+const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), C = (a, b, h, s = 16) => new THREE.CylinderGeometry(a, b, h, s);
+const S = (r, w = 16, h = 12) => new THREE.SphereGeometry(r, w, h), K = (r, h, s = 10) => new THREE.ConeGeometry(r, h, s), D = r => new THREE.DodecahedronGeometry(r, 0);
+const CAP = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10);
+const flat = c => M(c, { flatShading: true, roughness: 1 });
+// Hochformat (Handy): Blickwinkel weiter machen, damit links und rechts genug von der Strecke zu sehen ist
+const fitFov = f => { const a = innerWidth / innerHeight; return a >= 0.6 ? f : 2 * Math.atan(Math.tan(f * Math.PI / 360) * 0.6 / a) * 180 / Math.PI; };
+
+function newScene(bg, near, far, fov = 55) {
+  scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  scene = new THREE.Scene(); scene.background = new THREE.Color(bg); scene.fog = new THREE.Fog(bg, near, far);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.0));
+  const s = new THREE.DirectionalLight(0xffffff, 0.8); s.position.set(5, 12, 8); scene.add(s);
+  camera = new THREE.PerspectiveCamera(fov, innerWidth / innerHeight, 0.1, 500);
+}
+
+// ---------- Modelle ----------
+const FOOD = {
+  apple: g => { put(g, S(0.42), 0xe53935).scale.y = 0.9; put(g, C(0.03, 0.03, 0.25, 6), 0x6b3e1f, 0, 0.45, 0); put(g, S(0.13, 8, 6), 0x43a047, 0.13, 0.5, 0).scale.set(1, 0.3, 0.6); },
+  banana: g => { put(g, new THREE.TorusGeometry(0.4, 0.13, 8, 14, Math.PI * 0.85), 0xffd54a, 0, 0.25, 0).rotation.z = Math.PI * 1.08; },
+  cheese: g => { put(g, C(0.5, 0.5, 0.36, 3), 0xffc928).rotation.x = 0.3; },
+  tomato: g => { put(g, S(0.42), 0xe5392b).scale.y = 0.8; put(g, C(0.15, 0.02, 0.08, 5), 0x2e7d32, 0, 0.34, 0); },
+  carrot: g => { put(g, K(0.2, 0.9), 0xff8a1f).rotation.z = Math.PI; put(g, K(0.14, 0.3, 6), 0x43a047, 0, 0.55, 0); },
+  salad: g => { put(g, S(0.45, 10, 8), 0x66bb3a).scale.set(1, 0.7, 1); put(g, S(0.3, 8, 6), 0x9ccc4a, 0, 0.2, 0); }
+};
+const FOODK = Object.keys(FOOD);
+function food(p) { const g = grp(p); FOOD[pick(FOODK)](g); return g; }
+
+const LAYER = {
+  bunB: { n: 'Brötchen unten', c: '#d9a25a', h: 0.4, mk: g => put(g, C(0.95, 0.8, 0.4, 24), 0xd9a25a, 0, 0.2, 0) },
+  patty: { n: 'Fleisch', c: '#6b3a22', h: 0.3, mk: g => put(g, C(1, 1, 0.3, 24), 0x6b3a22, 0, 0.15, 0) },
+  cheese: { n: 'Käse', c: '#ffc928', h: 0.1, mk: g => { put(g, B(1.75, 0.1, 1.75), 0xffc928, 0, 0.05, 0).rotation.y = Math.PI / 4; } },
+  salad: { n: 'Salat', c: '#5cb83a', h: 0.14, mk: g => {
+    const m = put(g, C(1.12, 1.12, 0.14, 12), 0x5cb83a, 0, 0.07, 0), p = m.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.sin(Math.atan2(p.getZ(i), p.getX(i)) * 6) * 0.07);
+  } },
+  tomato: { n: 'Tomate', c: '#e5392b', h: 0.14, mk: g => put(g, C(0.88, 0.88, 0.14, 20), 0xe5392b, 0, 0.07, 0) },
+  gurke: { n: 'Gurke', c: '#7cb342', h: 0.1, mk: g => { for (const [x, z] of [[-0.4, 0.2], [0.4, 0.25], [0, -0.4]]) put(g, C(0.36, 0.36, 0.1, 12), 0x7cb342, x, 0.05, z); } },
+  bunT: { n: 'Brötchen oben', c: '#d9a25a', h: 0.65, mk: g => {
+    put(g, new THREE.SphereGeometry(0.95, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), 0xd9a25a).scale.y = 0.68;
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.25 + (i % 3) * 0.2; put(g, S(0.045, 6, 4), 0xfff3d6, Math.cos(a) * r, Math.sqrt(Math.max(0, 1 - (r / 0.95) ** 2)) * 0.64, Math.sin(a) * r); }
+  } }
+};
+const MID = ['patty', 'cheese', 'salad', 'tomato', 'gurke'];
+function layer(kind, p) { const g = grp(p); LAYER[kind].mk(g); return g; }
+function burgerModel(p) { const g = grp(p); let y = 0; for (const k of ['bunB', 'patty', 'cheese', 'salad', 'tomato', 'bunT']) { layer(k, g).position.y = y; y += LAYER[k].h; } return g; }
+
+function makeKart(color, helmet) { // fährt in Richtung -z
+  const g = grp();
+  put(g, B(1.5, 0.4, 2.5), color, 0, 0.5, 0); put(g, B(1.0, 0.3, 0.8), color, 0, 0.5, -1.5); put(g, B(1.7, 0.12, 0.3), 0x23293a, 0, 0.42, -1.95);
+  put(g, B(1.1, 0.7, 0.2), 0x23293a, 0, 1.0, 0.7); put(g, B(1.6, 0.1, 0.45), color, 0, 1.25, 1.2);
+  put(g, B(0.1, 0.5, 0.1), 0x23293a, -0.6, 1, 1.2); put(g, B(0.1, 0.5, 0.1), 0x23293a, 0.6, 1, 1.2);
+  for (const [x, z] of [[-0.9, -0.95], [0.9, -0.95], [-0.9, 0.85], [0.9, 0.85]]) put(g, C(0.4, 0.4, 0.32, 14), 0x1b1d22, x, 0.4, z).rotation.z = Math.PI / 2;
+  put(g, S(0.36), helmet, 0, 1.1, 0.15).scale.set(1, 1.1, 0.8); put(g, S(0.3), 0xf3c29d, 0, 1.65, 0.15);
+  put(g, new THREE.SphereGeometry(0.34, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), helmet, 0, 1.68, 0.15);
+  return g;
+}
+function makeKid() { // läuft in Richtung -z
+  const g = grp(); g.body = grp(g);
+  put(g.body, CAP(0.36, 0.55), 0x2a7de1, 0, 1.2, 0); put(g.body, S(0.34), 0xf3c29d, 0, 1.95, 0);
+  put(g.body, new THREE.SphereGeometry(0.37, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), 0xe53935, 0, 2.0, 0); put(g.body, B(0.5, 0.06, 0.3), 0xe53935, 0, 2.0, -0.42);
+  g.limbs = [];
+  for (const [x, y, c, len] of [[-0.2, 0.8, 0x23293a, 0.75], [0.2, 0.8, 0x23293a, 0.75], [-0.5, 1.55, 0xf3c29d, 0.6], [0.5, 1.55, 0xf3c29d, 0.6]]) {
+    const p = grp(g.body, x, y, 0); put(p, CAP(0.12, len - 0.24), c, 0, -len / 2, 0); g.limbs.push(p);
+  }
+  return g;
+}
+function makeFish(color) { // schwimmt in Richtung +x
+  const g = grp(), dark = new THREE.Color(color).offsetHSL(0, 0, -0.12).getHex();
+  put(g, S(1), color).scale.set(1, 0.6, 0.42);
+  g.tail = grp(g, -0.9, 0, 0); const t = put(g.tail, K(0.5, 0.7, 4), dark, -0.3, 0, 0); t.rotation.z = -Math.PI / 2; t.scale.z = 0.3;
+  for (const s of [1, -1]) { put(g, S(0.17, 10, 8), 0xffffff, 0.55, 0.15, 0.3 * s); put(g, S(0.09, 8, 6), 0x111111, 0.62, 0.16, 0.42 * s); }
+  g.scale.setScalar(0.62); return g;
+}
+function makeMouse() { // läuft in Richtung -z
+  const g = grp();
+  put(g, S(0.45), 0x9aa0a8, 0, 0.4, 0).scale.set(0.8, 0.75, 1.25); put(g, S(0.28), 0x9aa0a8, 0, 0.45, -0.6).scale.set(0.9, 0.9, 1.2);
+  put(g, S(0.07, 6, 4), 0xff8fa3, 0, 0.42, -0.95);
+  for (const s of [-1, 1]) { put(g, S(0.17, 8, 6), 0xd7a9b0, s * 0.22, 0.75, -0.5).scale.z = 0.3; put(g, S(0.045, 6, 4), 0x111111, s * 0.13, 0.55, -0.82); }
+  put(g, C(0.03, 0.015, 0.9, 5), 0xd7a9b0, 0, 0.3, 0.95).rotation.x = Math.PI / 2 - 0.3;
+  g.carry = put(g, C(0.32, 0.32, 0.26, 3), 0xffc928, 0, 0.95, 0.1); g.carry.visible = false;
+  return g;
+}
+function makeCat() { // läuft in Richtung -z
+  const g = grp();
+  put(g, S(0.7), 0xf39a2b, 0, 0.75, 0).scale.set(0.85, 0.8, 1.45); put(g, S(0.52), 0xf39a2b, 0, 1.2, -1.0);
+  for (const s of [-1, 1]) {
+    put(g, K(0.2, 0.36, 4), 0xf39a2b, s * 0.3, 1.72, -1.0); put(g, S(0.09, 8, 6), 0x2e7d32, s * 0.2, 1.3, -1.46); put(g, S(0.045, 6, 4), 0x111111, s * 0.2, 1.3, -1.53);
+    put(g, C(0.13, 0.13, 0.5, 8), 0xf39a2b, s * 0.35, 0.25, -0.6); put(g, C(0.13, 0.13, 0.5, 8), 0xf39a2b, s * 0.35, 0.25, 0.6);
+  }
+  put(g, S(0.07, 6, 4), 0xff8fa3, 0, 1.15, -1.5); put(g, S(0.3), 0xffffff, 0, 0.95, -1.25).scale.set(1, 0.6, 0.8);
+  g.tail = grp(g, 0, 1.0, 0.95); put(g.tail, CAP(0.1, 0.9), 0xf39a2b, 0, 0.5, 0);
+  return g;
+}
+function finishArch(half) {
+  const g = grp(scene), n = Math.round(half * 2);
+  put(g, B(0.6, 7, 0.6), 0xffffff, -half - 0.3, 3.5, 0); put(g, B(0.6, 7, 0.6), 0xffffff, half + 0.3, 3.5, 0);
+  for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) put(g, B(1.02, 0.7, 0.3), (i + j) % 2 ? 0x111111 : 0xffffff, -half + 0.5 + i, 5.9 + j * 0.7, 0);
+  return g;
+}
+
+// ---------- Eingabe ----------
+const keys = { L: 0, R: 0, U: 0, D: 0 }, presses = [], ptr = { x: 0, y: 0, active: false };
+const KEYMAP = { arrowleft: 'L', a: 'L', arrowright: 'R', d: 'R', arrowup: 'U', w: 'U', ' ': 'U', arrowdown: 'D', s: 'D' };
+addEventListener('keydown', e => {
+  const key = e.key.toLowerCase(), k = KEYMAP[key];
+  if (k && playing) { if (!e.repeat) presses.push(k); keys[k] = 1; ptr.active = false; e.preventDefault(); }
+  else if (key === 'escape' || key === 'p') togglePause();
+});
+addEventListener('keyup', e => { const k = KEYMAP[e.key.toLowerCase()]; if (k) keys[k] = 0; });
+const cv = renderer.domElement; let sw = null;
+function setPtr(e) { const r = cv.getBoundingClientRect(); ptr.x = (e.clientX - r.left) / r.width * 2 - 1; ptr.y = -((e.clientY - r.top) / r.height * 2 - 1); ptr.active = true; }
+cv.addEventListener('pointerdown', e => { setPtr(e); sw = { x: e.clientX, y: e.clientY }; });
+cv.addEventListener('pointermove', setPtr);
+cv.addEventListener('pointerup', e => {
+  if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null;
+  if (Math.hypot(dx, dy) > 28) presses.push(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U'));
+});
+for (const b of $('pad').querySelectorAll('button')) b.addEventListener('pointerdown', () => { if (playing) presses.push(b.dataset.k); });
+
+// ---------- Spielzustand, Ton, Anzeigen ----------
+const ORDER = ['race', 'run', 'dive', 'mice', 'burger'], pts = n => n + (n === 1 ? ' Punkt' : ' Punkte');
+let score = 0, base = 0, stagePts = 0, best = 0, playing = false, paused = false, stage = null, stageId = null, rally = false, idx = 0, soundOn = true, ac = null, time = 0;
+try { best = +localStorage.getItem('spiele-rallye-rekord') || 0; } catch (e) {}
+
+function tone(f, d = 0.18, type = 'triangle', vol = 0.15, when = 0, slide = 1.5) {
+  if (!ac || !soundOn) return;
+  const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * slide, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.05);
+}
+const sfx = {
+  good: () => tone(620 + (stagePts % 8) * 40, 0.15), gold: () => [784, 988, 1175].forEach((n, i) => tone(n, 0.2, 'triangle', 0.14, i * 0.07)),
+  bad: () => tone(220, 0.3, 'sawtooth', 0.1, 0, 0.5), jump: () => tone(380, 0.16, 'sine', 0.12, 0, 2), boost: () => tone(300, 0.5, 'sawtooth', 0.07, 0, 3),
+  win: () => [523, 659, 784, 1046, 1318].forEach((n, i) => tone(n, 0.28, 'square', 0.08, i * 0.12))
+};
+function hud() { $('score').textContent = score; }
+function pop(text, wp, cls) {
+  const v = wp.clone().project(camera), d = document.createElement('div');
+  d.className = 'pop ' + (cls || ''); d.textContent = text;
+  d.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; d.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
+  document.body.appendChild(d); setTimeout(() => d.remove(), 950);
+}
+function gain(n, pos, cls) {
+  stagePts = Math.max(0, stagePts + n); score = base + stagePts; hud();
+  if (pos) pop((n > 0 ? '+' : '−') + Math.abs(n), pos, n < 0 ? 'bad' : cls);
+  n < 0 ? sfx.bad() : cls === 'gold' ? sfx.gold() : sfx.good();
+}
+let bannerTO = 0, noteTO = 0;
+function banner(text) { const b = $('banner'); b.textContent = text; b.classList.add('on'); clearTimeout(bannerTO); bannerTO = setTimeout(() => b.classList.remove('on'), 1800); }
+function note(text, sec) { const h = $('hint'); h.textContent = text; h.style.opacity = 1; clearTimeout(noteTO); noteTO = setTimeout(() => { h.style.opacity = 0; }, sec * 1000); }
+
+// ---------- Die fünf Spiele ----------
+const STAGES = {};
+
+// 1) Rennen
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+STAGES.race = { title: 'Rennen', hint: TOUCH ? 'Tippe oder zieh nach links und rechts zum Lenken. Sammle Essen, weiche den Hütchen aus!' : 'Lenke mit Maus oder Pfeiltasten. Sammle Essen, weiche den Hütchen aus!', make() {
+  newScene(0x8fd3ff, 70, 185);
+  put(scene, new THREE.PlaneGeometry(700, 700), 0x6cc24a, 0, -0.06, 0).rotation.x = -Math.PI / 2;
+  const LEN = 200, HALF = 4.4, GOAL = 1400, loop = [], items = [];
+  let dist = 0, speed = 0, x = 0, lastX = 0, curve = 0, boostT = 0, slowT = 0, spin = 0, nextAt = 40, done = false, doneT = 0, arch = false, fov = 55;
+  const bend = z => curve * z * z / 4000;
+  for (let i = 0; i < 50; i++) {
+    const g = grp(scene), cc = i % 2 ? 0xe53935 : 0xffffff;
+    put(g, B(11, 0.1, 4.02), 0x596069); put(g, B(0.6, 0.14, 4.02), cc, -5.6, 0, 0); put(g, B(0.6, 0.14, 4.02), cc, 5.6, 0, 0);
+    if (i % 2) put(g, B(0.22, 0.12, 2.2), 0xffffff, 0, 0.02, 0);
+    loop.push({ g, tx: 0, z: 8 - i * 4 });
+  }
+  for (let i = 0; i < 48; i++) {
+    const g = grp(scene), s = i % 2 ? 1 : -1; let tx;
+    if (i % 6 === 0) { const h = rnd(18, 28); put(g, K(15, h, 6), flat(0x7d8aa3), 0, h / 2, 0); put(g, K(4.6, h * 0.3, 6), flat(0xffffff), 0, h * 0.86, 0); tx = s * rnd(42, 70); }
+    else { put(g, C(0.25, 0.3, 1.4, 8), 0x7a4a26, 0, 0.7, 0); put(g, K(1.4, 2.6, 8), 0x2f8f4e, 0, 2.6, 0); put(g, K(1.1, 2, 8), 0x3fae5a, 0, 3.8, 0); g.scale.setScalar(rnd(0.9, 1.6)); tx = s * rnd(8, 26); }
+    loop.push({ g, tx, z: -rnd(0, LEN) });
+  }
+  const kart = makeKart(0xe53935, 0xffd23f); scene.add(kart);
+  const RIV = [[0x2a7de1, 0xffffff], [0x3fae5a, 0xff7a1a], [0x9b6bff, 0xffd23f], [0xff7a1a, 0x23293a]];
+  function spawn() {
+    const r = Math.random(), z = -175, tx = rnd(-HALF, HALF);
+    if (r < 0.5) { const n = 3 + (Math.random() * 3 | 0), dr = rnd(-0.7, 0.7); for (let i = 0; i < n; i++) items.push({ g: food(scene), type: 'food', tx: clamp(tx + dr * i, -HALF, HALF), z: z - i * 3.5, y: 1.1 }); }
+    else if (r < 0.7) { const g = grp(scene); put(g, K(0.5, 1.1, 12), 0xff7a1a, 0, 0.6, 0); put(g, B(1.1, 0.1, 1.1), 0xff7a1a, 0, 0.05, 0); put(g, C(0.26, 0.34, 0.18, 12), 0xffffff, 0, 0.5, 0); items.push({ g, type: 'cone', tx, z, y: 0 }); }
+    else if (r < 0.84) { const g = grp(scene); put(g, B(2.6, 0.06, 3.2), 0x2a7de1, 0, 0.09, 0); for (const zz of [-0.7, 0.5]) for (const s of [-1, 1]) put(g, B(1.1, 0.07, 0.3), 0xffd23f, s * 0.42, 0.13, zz).rotation.y = s * 0.7; items.push({ g, type: 'boost', tx, z, y: 0 }); }
+    else { const c = pick(RIV), g = makeKart(c[0], c[1]); scene.add(g); items.push({ g, type: 'rival', tx, z, y: 0, rel: 0.55, wob: rnd(0, 6) }); }
+  }
+  return {
+    update(dt) {
+      boostT -= dt; slowT -= dt;
+      const target = done ? 0 : boostT > 0 ? 46 : slowT > 0 ? 13 : 30;
+      speed += (target - speed) * Math.min(1, dt * (target > speed ? 1.6 : 4));
+      dist += speed * dt; curve = Math.sin(dist * 0.006) * 3 + Math.sin(dist * 0.0023) * 2;
+      if (ptr.active) x += clamp(ptr.x * 6.5 - x, -13 * dt, 13 * dt); else x += (keys.R - keys.L) * 9 * dt;
+      x = clamp(x - curve * 0.35 * dt * (speed / 30), -HALF, HALF);
+      const vx = dt > 0 ? (x - lastX) / dt : 0; lastX = x;
+      spin = Math.max(0, spin - dt * 2.2);
+      kart.position.set(x, 0, 0); kart.rotation.y = -clamp(vx * 0.035, -0.4, 0.4) + spin * Math.PI * 2; kart.rotation.z = -clamp(vx * 0.02, -0.15, 0.15);
+      for (const o of loop) { o.z += speed * dt; if (o.z > 12) o.z -= LEN; o.g.position.set(o.tx + bend(o.z), 0, o.z); }
+      if (!done && dist >= nextAt && dist < GOAL - 190) { spawn(); nextAt = dist + rnd(9, 16); }
+      if (!arch && dist > GOAL - 175) { arch = true; items.push({ g: finishArch(6), type: 'finish', tx: 0, z: -175, y: 0 }); }
+      for (let i = items.length - 1; i >= 0; i--) {
+        const o = items[i]; o.z += speed * dt * (1 - (o.rel || 0));
+        if (o.type === 'food') o.g.rotation.y += dt * 3;
+        if (o.type === 'rival') o.tx = clamp(o.tx + Math.sin(dist * 0.02 + o.wob) * dt * 1.2, -HALF, HALF);
+        o.g.position.set(o.tx + bend(o.z), o.y + (o.type === 'food' ? Math.sin(dist * 0.2 + o.tx) * 0.15 : 0), o.z);
+        const rz = o.type === 'rival' ? 2.3 : 1.4, rx = o.type === 'boost' ? 1.7 : o.type === 'rival' ? 1.5 : 1.25;
+        if (!o.hit && o.type !== 'finish' && Math.abs(o.z) < rz && Math.abs(o.tx - x) < rx) {
+          o.hit = true; const pp = P(x, 2.2, 0);
+          if (o.type === 'food') { gain(1, pp); o.dead = true; }
+          else if (o.type === 'cone') { gain(-1, pp); slowT = 1; spin = 1; o.dead = true; }
+          else if (o.type === 'boost') { boostT = 2.5; sfx.boost(); banner('Turbo!'); }
+          else { slowT = 0.7; spin = 0.5; o.tx = clamp(o.tx + (o.tx > x ? 2 : -2), -HALF - 1, HALF + 1); sfx.bad(); }
+        }
+        if (o.type === 'rival' && !o.hit && !o.passed && o.z > 3.2) { o.passed = true; gain(1, P(x, 2.2, 0), 'gold'); note('Überholt!', 1.5); }
+        if (o.z > 14 || o.dead) { scene.remove(o.g); items.splice(i, 1); }
+      }
+      if (dist >= GOAL && !done) { done = true; sfx.win(); banner('Ziel!'); }
+      if (done) doneT += dt;
+      fov += ((boostT > 0 ? 64 : 55) - fov) * Math.min(1, dt * 4); camera.fov = fitFov(fov); camera.updateProjectionMatrix();
+      camera.position.set(x * 0.6, 4.3, 9.5); camera.lookAt(x * 0.6 + bend(-30) * 0.5, 1.2, -14);
+    },
+    progress: () => Math.min(1, dist / GOAL), over: () => done && doneT > 1.6
+  };
+} };
+
+// 2) Laufen durch die Berge
+STAGES.run = { title: 'Laufen', hint: TOUCH ? 'Tippe auf die Pfeile oder wische: zur Seite, springen und ducken!' : 'Pfeiltasten oder Pfeile anklicken: zur Seite, springen und ducken!', pad: true, make() {
+  newScene(0xbfe3ff, 55, 150);
+  put(scene, new THREE.PlaneGeometry(700, 700), 0xc9a26b, 0, -0.06, 0).rotation.x = -Math.PI / 2;
+  const LEN = 160, LANES = [-2.6, 0, 2.6], GOAL = 1000, loop = [], items = [];
+  let dist = 0, speed = 0, lane = 1, px = 0, y = 0, vy = 0, duckT = 0, stumble = 0, nextAt = 35, done = false, doneT = 0, arch = false;
+  for (let i = 0; i < 40; i++) { const g = grp(scene); put(g, B(8.6, 0.1, 4.02), i % 2 ? 0xe6c88f : 0xdcbc80); loop.push({ g, tx: 0, z: 8 - i * 4 }); }
+  for (let i = 0; i < 44; i++) {
+    const g = grp(scene), s = i % 2 ? 1 : -1, r = rnd(2, 4.2);
+    put(g, D(r), flat(pick([0x9a7b5a, 0x8a6a4c, 0xa98a66])), 0, r * 0.6, 0).scale.set(1, rnd(1.2, 2.6), 1); g.rotation.y = rnd(0, 6);
+    loop.push({ g, tx: s * rnd(8, 12.5), z: -rnd(0, LEN) });
+  }
+  for (let i = 0; i < 10; i++) { const g = grp(scene), h = rnd(26, 40); put(g, K(17, h, 6), flat(0x8d7a6a), 0, h / 2, 0); put(g, K(5.2, h * 0.3, 6), flat(0xffffff), 0, h * 0.86, 0); loop.push({ g, tx: (i % 2 ? 1 : -1) * rnd(30, 58), z: -i * 16 }); }
+  for (let i = 0; i < 3; i++) { // Felsentore: hier läuft man unter dem Berg durch
+    const g = grp(scene), c = flat(0x8a6a4c);
+    put(g, B(4, 9, 4), c, -7.6, 4.5, 0); put(g, B(4, 9, 4), c, 7.6, 4.5, 0); put(g, B(20, 4, 4.6), c, 0, 10.5, 0); put(g, D(3), c, -4, 12.5, 0); put(g, D(3.6), c, 3, 13, 0);
+    loop.push({ g, tx: 0, z: -20 - i * (LEN / 3) });
+  }
+  const kid = makeKid(); scene.add(kid);
+  function row() {
+    const z = -140, t = LANES.map(() => { const r = Math.random(); return r < 0.22 ? 'rock' : r < 0.42 ? 'beam' : r < 0.56 ? 'wall' : 'free'; });
+    if (t.every(k => k === 'wall')) t[Math.random() * 3 | 0] = 'free';
+    t.forEach((k, i) => {
+      const tx = LANES[i];
+      if (k === 'free') { if (Math.random() < 0.7) for (let j = 0; j < 3; j++) items.push({ g: food(scene), type: 'food', tx, z: z - j * 3, y: 1.1 }); return; }
+      const g = grp(scene);
+      if (k === 'rock') { put(g, D(0.78), flat(0x77808c), 0, 0.5, 0); if (Math.random() < 0.6) items.push({ g: food(scene), type: 'food', tx, z, y: 2.5 }); }
+      if (k === 'beam') { put(g, B(0.28, 2.4, 0.28), 0x7a4a26, -1.1, 1.2, 0); put(g, B(0.28, 2.4, 0.28), 0x7a4a26, 1.1, 1.2, 0); for (let j = 0; j < 5; j++) put(g, B(0.52, 0.7, 0.4), j % 2 ? 0xffffff : 0xe53935, -1.04 + j * 0.52, 2.0, 0); }
+      if (k === 'wall') put(g, D(1.25), flat(0x5f6772), 0, 1.7, 0).scale.set(1, 1.55, 0.9);
+      items.push({ g, type: k, tx, z, y: 0 });
+    });
+  }
+  return {
+    pad: true,
+    update(dt) {
+      stumble -= dt; duckT -= dt;
+      const sp = done ? 0 : (15 + 9 * Math.min(1, dist / GOAL)) * (stumble > 0 ? 0.5 : 1);
+      speed += (sp - speed) * Math.min(1, dt * 3); dist += speed * dt;
+      while (presses.length) {
+        const k = presses.shift();
+        if (k === 'L') lane = Math.max(0, lane - 1); if (k === 'R') lane = Math.min(2, lane + 1);
+        if (k === 'U' && y <= 0.01) { vy = 11; duckT = 0; sfx.jump(); }
+        if (k === 'D') { if (y > 0) vy = -14; duckT = 0.75; }
+      }
+      px += (LANES[lane] - px) * Math.min(1, dt * 14);
+      vy -= 30 * dt; y += vy * dt; if (y <= 0) { y = 0; vy = 0; }
+      const duck = duckT > 0 && y < 0.3, ph = dist * 0.75;
+      kid.position.set(px, y, 0); kid.body.scale.y += ((duck ? 0.55 : 1) - kid.body.scale.y) * Math.min(1, dt * 18); kid.body.rotation.x = duck ? -0.35 : -0.12;
+      kid.limbs[0].rotation.x = Math.sin(ph) * 0.9; kid.limbs[1].rotation.x = -Math.sin(ph) * 0.9; kid.limbs[2].rotation.x = -Math.sin(ph) * 0.8; kid.limbs[3].rotation.x = Math.sin(ph) * 0.8;
+      kid.visible = !(stumble > 0 && Math.sin(time * 40) > 0);
+      for (const o of loop) { o.z += speed * dt; if (o.z > 12) o.z -= LEN; o.g.position.set(o.tx, 0, o.z); }
+      if (!done && dist >= nextAt && dist < GOAL - 150) { row(); nextAt = dist + rnd(15, 22) - Math.min(5, dist / 250); }
+      if (!arch && dist > GOAL - 140) { arch = true; items.push({ g: finishArch(4), type: 'finish', tx: 0, z: -140, y: 0 }); }
+      for (let i = items.length - 1; i >= 0; i--) {
+        const o = items[i]; o.z += speed * dt;
+        if (o.type === 'food') o.g.rotation.y += dt * 3;
+        o.g.position.set(o.tx, o.y, o.z);
+        if (!o.hit && o.type !== 'finish' && Math.abs(o.z) < 0.9 && Math.abs(o.tx - px) < 1.2) {
+          const pp = P(px, y + 2.6, 0);
+          if (o.type === 'food') { if (Math.abs(o.y - (y + 1.1)) < 1.4) { o.hit = o.dead = true; gain(1, pp); } }
+          else if ((o.type === 'rock' && y < 0.75) || (o.type === 'beam' && !duck) || o.type === 'wall') { o.hit = o.dead = true; stumble = 0.7; gain(-1, pp); }
+        }
+        if (o.z > 14 || o.dead) { scene.remove(o.g); items.splice(i, 1); }
+      }
+      if (dist >= GOAL && !done) { done = true; sfx.win(); banner('Ziel!'); }
+      if (done) doneT += dt;
+      camera.fov = fitFov(55); camera.updateProjectionMatrix(); camera.position.set(px * 0.55, 4.6, 8.5); camera.lookAt(px * 0.55, 1.6, -9);
+    },
+    progress: () => Math.min(1, dist / GOAL), over: () => done && doneT > 1.6
+  };
+} };
+
+// 3) Tauchen
+STAGES.dive = { title: 'Tauchen', hint: TOUCH ? 'Zieh das Netz mit dem Finger und fang die Fische – aber keinen Müll!' : 'Bewege das Netz mit Maus oder Pfeiltasten und fang die Fische – aber keinen Müll!', make() {
+  newScene(0x1690c4, 26, 80, 50); camera.position.set(0, 0, 22); camera.lookAt(0, 0, 0);
+  const HH = Math.tan(25 * Math.PI / 180) * 22, T = 40, fish = [], trash = [], weeds = [];
+  let t = 0, spT = 0.3, trT = 5; const target = P(0, 0, 0), cur = P(0, 0, 0), net = P(0, 0, 0);
+  put(scene, new THREE.PlaneGeometry(240, 70), 0xf0d28e, 0, -9.6, -22).rotation.x = -Math.PI / 2;
+  for (let i = 0; i < 24; i++) { const h = rnd(3, 7); weeds.push(put(scene, K(0.4, h, 6), pick([0x3fae5a, 0x2f8f4e, 0x6cc24a]), rnd(-30, 30), -9.6 + h / 2, rnd(-25, -3))); }
+  for (let i = 0; i < 8; i++) put(scene, S(rnd(0.6, 1.3), 12, 8), pick([0xff6f91, 0xff9f43, 0xc56cf0]), rnd(-26, 26), -9.6, rnd(-22, -3));
+  const tu = grp(scene, -20, 3, -12); // Schildkröte im Hintergrund
+  put(tu, new THREE.SphereGeometry(1.4, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), flat(0x8a7434)).scale.set(1.3, 0.7, 1); put(tu, S(1.3, 12, 6), 0xe6cf86).scale.set(1.25, 0.15, 0.95);
+  put(tu, S(0.5), 0x92c46c, 2.1, 0.2, 0); const flips = [];
+  for (const [fx, fz, l] of [[0.9, 1.2, 1], [0.9, -1.2, 1], [-1.3, 0.9, 0.6], [-1.3, -0.9, 0.6]]) { const f = put(tu, S(1, 8, 6), 0x92c46c, fx, 0, fz); f.scale.set(0.4 * l, 0.08, 0.9 * l); flips.push(f); }
+  tu.rotation.x = 0.4; tu.scale.setScalar(1.4);
+  const dv = grp(scene); // Taucher
+  put(dv, CAP(0.5, 0.9), 0xe4473b); put(dv, S(0.45), 0xf3c29d, 0, 1.3, 0); put(dv, B(0.75, 0.32, 0.2), 0x23293a, 0, 1.36, 0.38);
+  put(dv, B(0.62, 0.22, 0.06), M(0x9fe8ff, { transparent: true, opacity: 0.5 }), 0, 1.36, 0.49); put(dv, CAP(0.28, 0.8), 0xffd23f, 0, 0.2, -0.5);
+  const legs = [-1, 1].map(s => { const p = grp(dv, 0.25 * s, -0.8, 0); put(p, CAP(0.18, 0.8), 0xe4473b, 0, -0.55, 0); put(p, S(1, 10, 8), 0xffd23f, 0, -1.4, 0.1).scale.set(0.28, 0.6, 0.09); return p; });
+  const hd = put(dv, C(0.06, 0.06, 2.3, 8), 0xb07a3c, 1.65, 1.65, 0.3); hd.rotation.z = -0.72; put(dv, CAP(0.15, 0.5), 0xe4473b, 0.7, 0.7, 0.2).rotation.z = -1.1;
+  const ng = grp(dv, 1.3, 2.5, 0.3); ng.rotation.x = 0.6; put(ng, new THREE.TorusGeometry(1.1, 0.09, 8, 32), 0xff7a1a).rotation.x = Math.PI / 2;
+  const bag = new THREE.ConeGeometry(1.08, 1.5, 14, 4, true); bag.rotateX(Math.PI); bag.translate(0, -0.75, 0);
+  put(ng, bag, new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.75 }));
+  const COL = [0xff8a3d, 0xffd23f, 0xff5fa2, 0x4fd1ff, 0x9b6bff, 0x3ee08f];
+  const hw = () => HH * camera.aspect;
+  return {
+    update(dt) {
+      t += dt; const W = hw();
+      if (ptr.active) target.set(ptr.x * W, ptr.y * HH, 0); else { target.x += (keys.R - keys.L) * 12 * dt; target.y += (keys.U - keys.D) * 12 * dt; }
+      target.x = clamp(target.x, -W + 1, W - 1); target.y = clamp(target.y, -4.5, HH - 1);
+      cur.lerp(target, 1 - Math.exp(-dt * 9)); dv.position.set(cur.x - 1.3, cur.y - 2.5, 0); net.set(cur.x, cur.y, 0.3);
+      legs[0].rotation.x = Math.sin(time * 5) * 0.4; legs[1].rotation.x = -legs[0].rotation.x;
+      weeds.forEach((w, i) => { w.rotation.z = Math.sin(time * 1.2 + i) * 0.12; });
+      tu.position.x += dt * 1.5; if (tu.position.x > 34) tu.position.x = -34; flips.forEach((f, i) => { f.rotation.x = Math.sin(time * 2.5) * 0.5 * (i % 2 ? -1 : 1); });
+      spT -= dt; trT -= dt;
+      if (t < T - 3 && spT <= 0) {
+        spT = Math.max(0.55, 1.3 - t * 0.02) * rnd(0.7, 1.3); const gold = Math.random() < 0.12, g = makeFish(gold ? 0xffc928 : pick(COL)); scene.add(g);
+        const x0 = rnd(-1, 1) * (W - 2);
+        fish.push({ g, gold, x0, y: HH + 1.5, tt: 0, a: rnd(1, 3), w: rnd(0.9, 1.8), ph: rnd(0, 6), vy: -(2.2 + rnd(0, 1) + t * 0.04), x: x0, ang: -1.57, roll: 0 });
+      }
+      if (t < T - 3 && trT <= 0) {
+        trT = rnd(2.5, 4.5); const g = grp(scene);
+        if (Math.random() < 0.5) { put(g, C(0.3, 0.3, 0.8, 14), M(0xb9c2cc, { metalness: 0.7, roughness: 0.35 })); put(g, C(0.31, 0.31, 0.4, 14), 0xd94343); }
+        else { put(g, B(0.8, 1.1, 0.14), pick([0xf0483e, 0x2f8fe8, 0xf5a623])); put(g, B(0.82, 0.3, 0.16), 0xffe14a, 0, 0.1, 0); put(g, B(0.82, 0.1, 0.16), 0xd9dde2, 0, 0.5, 0); put(g, B(0.82, 0.1, 0.16), 0xd9dde2, 0, -0.5, 0); }
+        trash.push({ g, x: rnd(-1, 1) * (W - 2), y: HH + 1.5, vy: -(1.8 + rnd(0, 0.8)), sp: rnd(-1.5, 1.5), ph: rnd(0, 6) });
+      }
+      for (let i = fish.length - 1; i >= 0; i--) {
+        const f = fish[i];
+        if (f.ct !== undefined) { f.ct += dt; f.g.position.lerp(net, 0.25); f.g.scale.setScalar(0.62 * Math.max(0.05, 1 - f.ct / 0.4)); if (f.ct > 0.4) { scene.remove(f.g); fish.splice(i, 1); } continue; }
+        f.tt += dt; f.y += f.vy * dt; const nx = clamp(f.x0 + Math.sin(f.tt * f.w + f.ph) * f.a, -W + 1, W - 1), vx = dt > 0 ? (nx - f.x) / dt : 0; f.x = nx;
+        f.ang += (Math.atan2(f.vy, vx) - f.ang) * Math.min(1, dt * 10); f.roll += ((vx < 0 ? Math.PI : 0) - f.roll) * Math.min(1, dt * 9);
+        f.g.rotation.set(f.roll, 0, f.ang, 'ZYX'); f.g.tail.rotation.y = Math.sin(time * 12 + f.ph) * 0.5; f.g.position.set(f.x, f.y, 0.3);
+        if (Math.hypot(f.x - net.x, f.y - net.y) < 1.45) { f.ct = 0; gain(f.gold ? 3 : 1, net, f.gold ? 'gold' : ''); }
+        else if (f.y < -11) { scene.remove(f.g); fish.splice(i, 1); }
+      }
+      for (let i = trash.length - 1; i >= 0; i--) {
+        const o = trash[i]; o.y += o.vy * dt; o.g.rotation.z += o.sp * dt; o.g.rotation.x += o.sp * 0.6 * dt; o.g.position.set(o.x + Math.sin(time + o.ph) * 0.6, o.y, 0.3);
+        if (Math.hypot(o.g.position.x - net.x, o.y - net.y) < 1.2) { gain(-2, net); scene.remove(o.g); trash.splice(i, 1); }
+        else if (o.y < -10) { scene.remove(o.g); trash.splice(i, 1); }
+      }
+    },
+    progress: () => Math.min(1, t / T), over: () => t >= T
+  };
+} };
+
+// 4) Mäuse fangen
+STAGES.mice = { title: 'Mäuse fangen', hint: TOUCH ? 'Du bist die Katze! Tippe, wo sie hinlaufen soll, und fang die Mäuse, bevor sie den Käse klauen.' : 'Du bist die Katze! Lenke mit Maus oder Pfeiltasten und fang die Mäuse, bevor sie den Käse klauen.', make() {
+  newScene(0xf6e3bd, 60, 140); camera.position.set(0, 18, 11); camera.lookAt(0, 0, 1);
+  const T = 40, BZ = 7, mice = [], ray = new THREE.Raycaster(), floor = new THREE.Plane(P(0, 1, 0), 0), hit = P(0, 0, 0);
+  let t = 0, spT = 0.5, cheeseLeft = 10; const target = P(0, 0, 4), cat = makeCat();
+  const cvs = document.createElement('canvas'); cvs.width = cvs.height = 64; const cx = cvs.getContext('2d');
+  cx.fillStyle = '#f7ead2'; cx.fillRect(0, 0, 64, 64); cx.fillStyle = '#e3c9a0'; cx.fillRect(0, 0, 32, 32); cx.fillRect(32, 32, 32, 32);
+  const tex = new THREE.CanvasTexture(cvs); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(15, 10); tex.magFilter = THREE.NearestFilter;
+  put(scene, new THREE.PlaneGeometry(60, 40), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 })).rotation.x = -Math.PI / 2;
+  put(scene, B(60, 9, 1), 0xffe2b0, 0, 4.5, -10.5);
+  for (let i = 0; i < 7; i++) { put(scene, B(7.4, 4, 2), pick([0x4fb3e8, 0x3fae5a, 0xff7a1a]), -24 + i * 8, 2, -9.3); put(scene, S(0.25, 8, 6), 0xffffff, -24 + i * 8, 2.4, -8.2); }
+  const cheese = grp(scene); put(cheese, C(1.7, 1.7, 1.1, 3), 0xffc928, 0, 0.55, 0);
+  for (const [hx, hz] of [[0.5, 0.2], [-0.4, 0.5], [-0.1, -0.5]]) put(cheese, C(0.22, 0.22, 0.04, 10), 0xe0a800, hx, 1.11, hz);
+  cat.position.set(0, 0, 4); scene.add(cat);
+  const BX = () => clamp(9 * camera.aspect - 1, 3.5, 12);
+  return {
+    update(dt) {
+      t += dt; const bx = BX();
+      if (ptr.active) { ray.setFromCamera(ptr, camera); if (ray.ray.intersectPlane(floor, hit)) target.copy(hit); }
+      else { target.x += (keys.R - keys.L) * 13 * dt; target.z += (keys.D - keys.U) * 13 * dt; }
+      target.x = clamp(target.x, -bx, bx); target.z = clamp(target.z, -BZ, BZ);
+      const dx = target.x - cat.position.x, dz = target.z - cat.position.z, dl = Math.hypot(dx, dz), stp = Math.min(dl, 11 * dt);
+      if (dl > 0.05) { cat.position.x += dx / dl * stp; cat.position.z += dz / dl * stp; cat.rotation.y = Math.atan2(-dx, -dz); }
+      cat.position.y = dl > 0.2 ? Math.abs(Math.sin(time * 14)) * 0.18 : 0; cat.tail.rotation.x = -0.6 + Math.sin(time * 5) * 0.3;
+      spT -= dt;
+      if (t < T - 2 && spT <= 0) {
+        spT = Math.max(0.6, 1.5 - t * 0.02) * rnd(0.7, 1.3); const g = makeMouse(); scene.add(g);
+        const side = Math.random(), ex = side < 0.35 ? -bx - 1.5 : side < 0.7 ? bx + 1.5 : rnd(-bx, bx), ez = side < 0.7 ? rnd(-BZ, BZ) : (Math.random() < 0.5 ? -BZ - 1 : BZ + 2);
+        g.position.set(ex, 0, ez); mice.push({ g, ex, ez, out: false, sp: rnd(3.2, 4.6) + t * 0.04, ph: rnd(0, 6) });
+      }
+      for (let i = mice.length - 1; i >= 0; i--) {
+        const m = mice[i], p = m.g.position, gx = m.out ? m.ex : 0, gz = m.out ? m.ez : 0;
+        let vx = gx - p.x, vz = gz - p.z; const gl = Math.hypot(vx, vz) || 1; vx /= gl; vz /= gl;
+        const cdx = p.x - cat.position.x, cdz = p.z - cat.position.z, cd = Math.hypot(cdx, cdz) || 0.01;
+        if (cd < 1.4) { gain(m.g.carry.visible ? 2 : 1, P(p.x, 1.5, p.z), m.g.carry.visible ? 'gold' : ''); scene.remove(m.g); mice.splice(i, 1); continue; }
+        if (cd < 4.5) { const k = 1.1 * (1 - cd / 4.5); vx += cdx / cd * k; vz += cdz / cd * k; }
+        const vl = Math.hypot(vx, vz) || 1; p.x += vx / vl * m.sp * dt; p.z += vz / vl * m.sp * dt; p.y = Math.abs(Math.sin(time * 16 + m.ph)) * 0.12;
+        m.g.rotation.y = Math.atan2(-vx, -vz) + Math.sin(time * 10 + m.ph) * 0.15;
+        if (!m.out && Math.hypot(p.x, p.z) < 2) { m.out = true; if (cheeseLeft > 0) m.g.carry.visible = true; }
+        else if (m.out && Math.hypot(p.x - m.ex, p.z - m.ez) < 0.7) {
+          if (m.g.carry.visible) { cheeseLeft--; cheese.scale.setScalar(Math.max(0.01, cheeseLeft / 10) ** 0.5); gain(-1, P(clamp(p.x, -bx, bx), 1.5, clamp(p.z, -BZ, BZ))); }
+          scene.remove(m.g); mice.splice(i, 1);
+        }
+      }
+    },
+    progress: () => Math.min(1, t / T), over: () => t >= T
+  };
+} };
+
+// 5) Burger bauen
+STAGES.burger = { title: 'Burger bauen', hint: TOUCH ? 'Zieh das Tablett mit dem Finger. Fang die Zutaten der Reihe nach – die gelbe Zeile ist dran!' : 'Lenke mit Maus oder Pfeiltasten. Fang die Zutaten der Reihe nach – die gelbe Zeile ist dran!', recipe: true, make() {
+  newScene(0xffe9c7, 45, 130); camera.position.set(0, 6, 17); camera.lookAt(0, 5, 0);
+  const T = 50, HHB = Math.tan(27.5 * Math.PI / 180) * 17, items = [], flying = [];
+  let t = 0, spT = 0.4, tx = 0, lastTx = 0, burgers = 0, recipe = [], step = 0, stackTop = 0, stack = null;
+  put(scene, B(90, 40, 1), 0xffd9a0, 0, 12, -9); for (let i = 0; i < 12; i++) put(scene, B(0.5, 40, 0.2), 0xffc57a, -44 + i * 8, 12, -8.4);
+  put(scene, B(90, 1.2, 9), 0xb07a3c, 0, -0.75, 0); put(scene, B(90, 0.3, 9.4), 0x8a5a2b, 0, -0.1, 0);
+  put(scene, B(26, 0.5, 2), 0x8a5a2b, 0, 13.5, -8); for (let i = 0; i < 5; i++) burgerModel(scene).position.set(-10 + i * 5, 13.8, -8);
+  const tray = grp(scene, 0, 0.05, 0); put(tray, C(1.5, 1.25, 0.16, 28), 0xffffff, 0, 0.08, 0);
+  function show() {
+    $('recipe').innerHTML = recipe.map((k, i) => '<li class="' + (i < step ? 'ok' : i === step ? 'next' : '') + '"><i style="background:' + LAYER[k].c + '"></i>' + LAYER[k].n + '</li>').reverse().join('');
+  }
+  function newRecipe() {
+    const n = 2 + Math.min(3, burgers) + (Math.random() * 2 | 0); recipe = ['bunB']; for (let i = 0; i < n; i++) recipe.push(pick(MID)); recipe.push('bunT');
+    step = 0; stackTop = 0.16; stack = grp(tray); show();
+  }
+  newRecipe();
+  const ALL = Object.keys(LAYER);
+  return {
+    recipe: true,
+    update(dt) {
+      t += dt; const W = HHB * camera.aspect, bx = clamp(W - 1.6, 2.5, 10);
+      if (ptr.active) tx += clamp(ptr.x * W - tx, -30 * dt, 30 * dt); else tx += (keys.R - keys.L) * 13 * dt;
+      tx = clamp(tx, -bx, bx); const tvx = dt > 0 ? (tx - lastTx) / dt : 0; lastTx = tx;
+      tray.position.x = tx; tray.rotation.z += (clamp(-tvx * 0.012, -0.2, 0.2) - tray.rotation.z) * Math.min(1, dt * 8);
+      spT -= dt;
+      if (t < T - 2 && spT <= 0) {
+        spT = Math.max(0.5, 0.85 - burgers * 0.05) * rnd(0.8, 1.2); const need = recipe[step], kind = Math.random() < 0.55 ? need : pick(ALL.filter(k => k !== need));
+        const g = layer(kind, scene), x = rnd(-bx, bx); g.position.set(x, 15.5, 0);
+        items.push({ g, kind, x, y: 15.5, vy: -(4.5 + burgers * 0.5 + rnd(0, 1.5)), vx: 0, sp: rnd(-1, 1) });
+      }
+      const top = 0.05 + stackTop + 0.25;
+      for (let i = items.length - 1; i >= 0; i--) {
+        const o = items[i], py = o.y; o.y += o.vy * dt; o.x += o.vx * dt;
+        if (o.dead) { o.vy -= 25 * dt; o.g.rotation.z += 8 * dt; }
+        else {
+          o.g.rotation.z = Math.sin(time * 2 + o.sp * 5) * 0.15;
+          if (py >= top && o.y < top && Math.abs(o.x - tx) < 1.4) {
+            if (o.kind === recipe[step]) {
+              scene.remove(o.g); items.splice(i, 1); layer(o.kind, stack).position.y = stackTop; stackTop += LAYER[o.kind].h; step++;
+              if (step >= recipe.length) {
+                burgers++; gain(5, P(tx, stackTop + 1.5, 0), 'gold'); banner('Burger fertig!');
+                tray.remove(stack); stack.position.set(tx, 0.05, 0); scene.add(stack); flying.push(stack); newRecipe();
+              } else { gain(1, P(tx, stackTop + 1.2, 0)); show(); }
+              continue;
+            }
+            o.dead = true; o.vy = 7; o.vx = (o.x > tx ? 1 : -1) * rnd(4, 6); gain(-1, P(tx, stackTop + 1.2, 0));
+          }
+        }
+        o.g.position.set(o.x, o.y, 0);
+        if (o.y < -3) { scene.remove(o.g); items.splice(i, 1); }
+      }
+      for (let i = flying.length - 1; i >= 0; i--) { const g = flying[i]; g.position.x += 20 * dt; g.position.y += 4 * dt; g.rotation.z -= dt * 2; if (g.position.x > 40) { scene.remove(g); flying.splice(i, 1); } }
+    },
+    progress: () => Math.min(1, t / T), over: () => t >= T
+  };
+} };
+
+// ---------- Startbild ----------
+let show = null;
+function showcase() {
+  newScene(0x62c7f5, 40, 120); camera.position.set(0, 3.6, 10); camera.lookAt(0, 1.7, 0);
+  put(scene, C(30, 30, 0.2, 40), 0x6cc24a, 0, -0.1, 0);
+  const b = burgerModel(scene); b.scale.setScalar(1.6);
+  const ring = grp(scene, 0, 2, 0);
+  for (let i = 0; i < 8; i++) { const f = food(ring), a = i / 8 * Math.PI * 2; f.position.set(Math.cos(a) * 4.2, Math.sin(i * 2) * 0.6, Math.sin(a) * 4.2); }
+  const kart = makeKart(0xe53935, 0xffd23f); kart.position.set(-5.2, 0, -1); kart.rotation.y = -2.2; scene.add(kart);
+  const kid = makeKid(); kid.position.set(4.6, 0, -0.5); kid.rotation.y = 2.6; scene.add(kid);
+  const cat = makeCat(); cat.position.set(3, 0, 2.6); cat.rotation.y = 2.4; cat.scale.setScalar(0.8); scene.add(cat);
+  const mouse = makeMouse(); mouse.position.set(-2.6, 0, 3); mouse.rotation.y = -2.2; scene.add(mouse);
+  const fishG = makeFish(0x4fd1ff); fishG.position.set(-3, 4.2, -2); scene.add(fishG);
+  show = { b, ring, fishG, kid };
+}
+
+// ---------- Ablauf und Menü ----------
+let goAction = null;
+function menu(title, text, btn, action, o = {}) {
+  $('mtitle').textContent = title; $('mtext').textContent = text; $('go').textContent = btn; goAction = action;
+  $('tiles').hidden = !o.tiles; $('home').hidden = !o.home; $('menu').hidden = false; $('pad').hidden = true; document.body.classList.remove('pad');
+}
+function resume() { playing = true; paused = false; $('menu').hidden = true; $('pad').hidden = !stage.pad; document.body.classList.toggle('pad', !!stage.pad); }
+function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } ac?.resume?.(); }
+function startStage(id) {
+  audio(); stageId = id; if (!rally) score = 0; base = score; stagePts = 0; hud();
+  presses.length = 0; show = null; stage = STAGES[id].make();
+  $('mid').hidden = false; $('sname').textContent = STAGES[id].title; $('recipe').hidden = !stage.recipe;
+  resume(); note(STAGES[id].hint, 6);
+}
+function mainMenu() {
+  stage = null; stageId = null; playing = false; paused = false; rally = false; score = 0; hud();
+  $('mid').hidden = true; $('recipe').hidden = true; showcase();
+  menu('Super-Spiele-Rallye', 'Fünf Spiele in einem: Rennen fahren, durch die Berge laufen, tauchen, Mäuse fangen und Burger bauen!' + (best ? ' Rekord: ' + best + ' Punkte.' : ''),
+    'Alles spielen!', () => { rally = true; idx = 0; score = 0; startStage(ORDER[0]); }, { tiles: true });
+}
+function endStage() {
+  playing = false; $('recipe').hidden = true; const title = STAGES[stageId].title;
+  if (rally && idx < ORDER.length - 1) {
+    menu(title + ' geschafft!', '+' + pts(stagePts) + ' · Gesamt: ' + score, 'Weiter: ' + STAGES[ORDER[idx + 1]].title, () => { idx++; startStage(ORDER[idx]); }, { home: true });
+  } else if (rally) {
+    const rec = score > best; if (rec) { best = score; try { localStorage.setItem('spiele-rallye-rekord', best); } catch (e) {} }
+    sfx.win(); menu(rec ? 'Neuer Rekord!' : 'Rallye geschafft!', 'Du hast alle fünf Spiele gespielt. Punkte: ' + score + ' · Rekord: ' + best, 'Zum Hauptmenü', mainMenu);
+  } else {
+    const id = stageId; menu(title + ' geschafft!', pts(stagePts), 'Nochmal spielen', () => startStage(id), { home: true });
+  }
+}
+function togglePause() {
+  if (stage && playing) { playing = false; paused = true; menu('Pause', STAGES[stageId].title + ' · Punkte: ' + score, 'Weiter', resume, { home: true }); }
+  else if (paused) resume();
+}
+$('go').addEventListener('click', () => { audio(); goAction && goAction(); });
+$('home').addEventListener('click', mainMenu);
+$('pause').addEventListener('click', togglePause);
+for (const b of $('tiles').querySelectorAll('button')) b.addEventListener('click', () => { rally = false; startStage(b.dataset.s); });
+$('snd').addEventListener('click', () => { soundOn = !soundOn; $('snd').classList.toggle('off', !soundOn); if (soundOn) audio(); });
+{
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  const isFs = () => document.fullscreenElement || document.webkitFullscreenElement;
+  if (!req || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('fs').hidden = true;
+  $('fs').addEventListener('click', async () => {
+    try { if (isFs()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document); else await req.call(el); }
+    catch (e) { note('Vollbild geht hier leider nicht.', 3); }
+  });
+}
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize);
+document.addEventListener('visibilitychange', () => { if (document.hidden && stage && playing) togglePause(); });
+
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; time += dt;
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  if (stage && playing) {
+    stage.update(dt); presses.length = 0;
+    $('bar').style.width = (stage.progress() * 100) + '%';
+    if (stage.over()) endStage();
+  } else if (show) {
+    show.b.rotation.y += dt * 0.6; show.ring.rotation.y -= dt * 0.5; show.fishG.position.y = 4.2 + Math.sin(time * 1.5) * 0.4;
+    show.kid.limbs[2].rotation.x = Math.PI + Math.sin(time * 6) * 0.4;
+  }
+  renderer.render(scene, camera);
+}
+
+// Zustand bei Neuladen behalten
+window.claude?.hot?.snapshot?.(() => ({ score: base, rally, idx }));
+function boot(d) {
+  resize(); mainMenu();
+  if (d && d.rally && d.idx > 0 && d.idx < ORDER.length) {
+    const i = d.idx | 0, sc = d.score | 0;
+    menu('Weiter geht\'s!', 'Punkte bisher: ' + sc, 'Weiter: ' + STAGES[ORDER[i]].title, () => { rally = true; idx = i; score = sc; startStage(ORDER[i]); }, { home: true });
+  }
+  requestAnimationFrame(loop);
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+}
+}
+</script>
+</body>
+</html>

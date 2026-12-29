@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tafel-Tic-Tac-Toe</title>
+<meta name="claude:search" content="Tic-Tac-Toe auf Deutsch im Look einer Schultafel mit Kreide. Zwei Spieler tippen abwechselnd X und O, oder einer spielt gegen den Computer in drei Stärken. Der Punktestand wird als Strichliste gezählt. Auch bekannt als Drei gewinnt oder XXO.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Plan: eine Schultafel. Kreide-Handschrift, wackelige Linien, Strichliste als Punktestand. Ein Bildschirm, die Tafel in der Mitte. */
+  --tafel:#1d3a33; --tafel-tief:#132722; --kreide:#f4f0e6; --kreide-leise:#a9bdb4;
+  --gelb:#ffd45c; --blau:#86d8ff; --rosa:#ff93ad;
+  --schrift-gross:"Caveat Brush","Chalkboard SE","Comic Sans MS",cursive;
+  --schrift:"Patrick Hand","Chalkboard SE","Comic Sans MS",cursive;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(120% 80% at 15% 5%,#25493f 0,transparent 60%),radial-gradient(90% 70% at 90% 95%,#183029 0,transparent 60%),var(--tafel);color:var(--kreide);font:18px/1.3 var(--schrift);-webkit-text-size-adjust:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;margin:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--gelb);outline-offset:3px}
+.app{height:100%;height:100dvh;max-width:520px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:10px}
+@keyframes zieh{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app">
+
+<style>
+.kopf{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.kopf h1{margin:0;font:400 36px/1 var(--schrift-gross);letter-spacing:.5px}
+.leise{background:none;border:0;padding:8px 2px;min-height:44px;color:var(--kreide-leise);font-size:16px;text-decoration:underline;text-underline-offset:3px}
+</style>
+<header class="kopf">
+  <h1>Tic-Tac-Toe</h1>
+  <button type="button" class="leise" id="clear">Punkte löschen</button>
+</header>
+
+<style>
+.score{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}
+.sc{min-width:0}
+.sc .lab{display:block;font-size:16px;line-height:1.25;margin-bottom:9px}
+.sc.on .lab{text-decoration:underline wavy;text-underline-offset:4px}
+.sc .zeile{display:flex;justify-content:center;align-items:center;gap:6px;min-height:30px}
+.sc .n{font:400 28px/1 var(--schrift-gross);font-variant-numeric:tabular-nums}
+.sc .t{display:flex;gap:3px}
+.sc .t svg{width:22px;height:19px}
+.sc .t path{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.sc.x{color:var(--gelb)} .sc.o{color:var(--blau)} .sc.d{color:var(--kreide-leise)}
+</style>
+<section class="score" aria-label="Punktestand">
+  <div class="sc x" id="scX"><span class="lab" id="labX">X</span><span class="zeile"><span class="n" id="nX">0</span><span class="t" id="tX"></span></span></div>
+  <div class="sc d" id="scD"><span class="lab">Unentschieden</span><span class="zeile"><span class="n" id="nD">0</span><span class="t" id="tD"></span></span></div>
+  <div class="sc o" id="scO"><span class="lab" id="labO">O</span><span class="zeile"><span class="n" id="nO">0</span><span class="t" id="tO"></span></span></div>
+</section>
+
+<style>
+.status{margin:0;font:400 34px/1.1 var(--schrift-gross);text-align:center;min-height:38px}
+.status[data-who="X"]{color:var(--gelb)} .status[data-who="O"]{color:var(--blau)}
+.hint{margin:-6px 0 0;text-align:center;color:var(--kreide-leise);font-size:16px;min-height:21px}
+</style>
+<p class="status" id="status" data-who="X" aria-live="polite">X ist dran</p>
+<p class="hint" id="hint">Wer zuerst drei in einer Reihe hat, gewinnt</p>
+
+<style>
+.wrap{flex:1;min-height:150px;container-type:size;display:grid;place-items:center}
+.board{touch-action:none;position:relative;width:min(100%,420px);width:min(100cqw,100cqh);max-width:460px;aspect-ratio:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
+.cell{display:block;min-width:0;min-height:0;background:none;border:0;padding:9%;border-radius:14px}
+.cell:active{background:rgba(244,240,230,.07)}
+.cell svg{display:block;width:100%;height:auto;aspect-ratio:1;overflow:visible;transition:opacity .3s}
+.cell path{fill:none;stroke-width:9;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 2;stroke-dashoffset:0;animation:zieh .2s ease-out both}
+.cell .s2{animation-delay:.15s}
+.mX path{stroke:var(--gelb)}
+.mO path{stroke:var(--blau);animation-duration:.32s}
+.cell .still path{animation:none}
+.cell.dim svg{opacity:.28}
+.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.lines .g{fill:none;stroke:var(--kreide);stroke-width:4.5;stroke-linecap:round;opacity:.92;stroke-dasharray:1 2;stroke-dashoffset:0;animation:zieh .45s ease-out both}
+.lines .g:nth-child(2){animation-delay:.08s} .lines .g:nth-child(3){animation-delay:.16s} .lines .g:nth-child(4){animation-delay:.24s}
+.win{fill:none;stroke:var(--rosa);stroke-width:8;stroke-linecap:round;stroke-dasharray:1 2;stroke-dashoffset:1}
+.win.show{stroke-dashoffset:0;animation:zieh .4s .12s ease-out both}
+.win.still{animation:none}
+</style>
+<div class="wrap">
+  <div class="board" id="board" role="group" aria-label="Spielfeld">
+    <button type="button" class="cell" data-i="0" aria-label="Feld 1, leer"></button>
+    <button type="button" class="cell" data-i="1" aria-label="Feld 2, leer"></button>
+    <button type="button" class="cell" data-i="2" aria-label="Feld 3, leer"></button>
+    <button type="button" class="cell" data-i="3" aria-label="Feld 4, leer"></button>
+    <button type="button" class="cell" data-i="4" aria-label="Feld 5, leer"></button>
+    <button type="button" class="cell" data-i="5" aria-label="Feld 6, leer"></button>
+    <button type="button" class="cell" data-i="6" aria-label="Feld 7, leer"></button>
+    <button type="button" class="cell" data-i="7" aria-label="Feld 8, leer"></button>
+    <button type="button" class="cell" data-i="8" aria-label="Feld 9, leer"></button>
+    <svg class="lines" viewBox="0 0 300 300" aria-hidden="true">
+      <path class="g" pathLength="1" d="M100 8C97 80 104 190 99 292"/>
+      <path class="g" pathLength="1" d="M200 10C204 90 196 200 201 291"/>
+      <path class="g" pathLength="1" d="M8 100C90 96 200 105 292 99"/>
+      <path class="g" pathLength="1" d="M9 200C100 204 210 196 291 201"/>
+      <path class="win" id="winline" pathLength="1"/>
+    </svg>
+  </div>
+</div>
+
+<style>
+.ctl{display:flex;flex-direction:column;gap:8px;padding-bottom:14px}
+.seg{display:flex;gap:8px}
+.seg button,.neu{flex:1;min-height:46px;padding:6px 10px;background:transparent;border:2px solid var(--kreide);border-radius:255px 18px 225px 18px/18px 225px 18px 255px;font-size:19px;line-height:1.1}
+.seg button[aria-pressed="true"]{background:var(--kreide);color:var(--tafel-tief)}
+#levels button{min-height:44px;font-size:17px;border-style:dashed}
+#levels button[aria-pressed="true"]{border-style:solid}
+.neu{flex:none;width:100%;background:var(--gelb);border-color:var(--gelb);color:var(--tafel-tief);font:400 26px/1 var(--schrift-gross)}
+.seg button:active,.neu:active{transform:scale(.97)}
+.ablage{flex:none;position:relative;height:12px;margin:0 -16px;background:linear-gradient(#b07a46,#7c5330)}
+.ablage i{position:absolute;bottom:100%;height:7px;border-radius:3px}
+.ablage i:nth-child(1){left:22px;width:34px;background:var(--kreide)}
+.ablage i:nth-child(2){left:64px;width:22px;background:var(--gelb)}
+.ablage i:nth-child(3){right:30px;width:28px;background:var(--blau)}
+/* Handy quer: Tafel links, alles andere rechts daneben */
+@media (orientation:landscape) and (max-height:560px){
+  .app{max-width:900px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto;column-gap:24px;row-gap:4px;padding-top:max(8px,env(safe-area-inset-top))}
+  .wrap{grid-column:1;grid-row:1/6;min-height:0}
+  .kopf,.score,.status,.hint,.ctl{grid-column:2}
+  .kopf h1{font-size:30px}
+  .status{font-size:30px;min-height:33px}
+  .hint{margin:0}
+  .ctl{grid-row:5;align-self:end;gap:6px;padding-bottom:8px}
+  .seg button,.neu{min-height:44px}
+  #levels button{min-height:44px}
+  .ablage{grid-column:1/-1;grid-row:6;margin:0 calc(-1 * max(16px,env(safe-area-inset-right))) 0 calc(-1 * max(16px,env(safe-area-inset-left)))}
+}
+</style>
+<div class="ctl">
+  <div class="seg" role="group" aria-label="Spielart">
+    <button type="button" id="m-2p" aria-pressed="true">Zu zweit</button>
+    <button type="button" id="m-pc" aria-pressed="false">Gegen Computer</button>
+  </div>
+  <div class="seg" id="levels" role="group" aria-label="Stärke des Computers" hidden>
+    <button type="button" id="l-leicht" aria-pressed="false">Leicht</button>
+    <button type="button" id="l-mittel" aria-pressed="true">Mittel</button>
+    <button type="button" id="l-schwer" aria-pressed="false">Schwer</button>
+  </div>
+  <button type="button" class="neu" id="again">Neue Runde</button>
+</div>
+<div class="ablage" aria-hidden="true"><i></i><i></i><i></i></div>
+
+</main>
+<script>
+(() => {
+'use strict';
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const KEY = 'tafel-ttt-v1';
+const $ = id => document.getElementById(id);
+const boardEl = $('board'), statusEl = $('status'), hintEl = $('hint'), winPath = $('winline');
+const cells = Array.from(boardEl.querySelectorAll('.cell'));
+const hot = window.claude && window.claude.hot;
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+
+const MARK = {
+  X: '<svg viewBox="0 0 100 100" aria-hidden="true"><path pathLength="1" d="M22 20C40 37 61 63 80 80"/><path pathLength="1" class="s2" d="M79 21C61 41 41 60 21 81"/></svg>',
+  O: '<svg viewBox="0 0 100 100" aria-hidden="true"><path pathLength="1" d="M54 16C30 12 14 32 16 54C18 76 38 89 58 85C78 81 89 60 84 40C80 24 64 13 44 18"/></svg>'
+};
+
+const S = {
+  cells: Array(9).fill(''), turn: 'X', starter: 'X', mode: '2p', level: 'mittel',
+  score: { '2p': { X: 0, O: 0, D: 0 }, pc: { X: 0, O: 0, D: 0 } },
+  over: false, win: null, result: null
+};
+const drawn = Array(9).fill('');
+let lineKey = '', aiTimer = 0, overAt = 0;
+
+/* ---------- Regeln ---------- */
+function check(c) {
+  for (const l of LINES) {
+    const a = c[l[0]];
+    if (a && a === c[l[1]] && a === c[l[2]]) return { who: a, line: l };
+  }
+  return c.every(Boolean) ? { who: 'D', line: null } : null;
+}
+const pick = a => a[Math.random() * a.length | 0];
+function free(c) { const f = []; for (let i = 0; i < 9; i++) if (!c[i]) f.push(i); return f; }
+function finish(c, who) {
+  for (const l of LINES) {
+    let mine = 0, empty = -1, blocked = false;
+    for (const i of l) { if (c[i] === who) mine++; else if (!c[i]) empty = i; else blocked = true; }
+    if (mine === 2 && !blocked && empty >= 0) return empty;
+  }
+  return -1;
+}
+function minimax(c, who, depth) {
+  const r = check(c);
+  if (r) return r.who === 'O' ? 10 - depth : r.who === 'X' ? depth - 10 : 0;
+  let best = who === 'O' ? -99 : 99;
+  for (let i = 0; i < 9; i++) {
+    if (c[i]) continue;
+    c[i] = who;
+    const v = minimax(c, who === 'O' ? 'X' : 'O', depth + 1);
+    c[i] = '';
+    if (who === 'O' ? v > best : v < best) best = v;
+  }
+  return best;
+}
+function aiMove() {
+  const c = S.cells.slice(), f = free(c);
+  if (S.level === 'leicht') return pick(f);
+  if (S.level === 'mittel') {
+    let m = finish(c, 'O');
+    if (m < 0) m = finish(c, 'X');
+    return m >= 0 ? m : pick(f);
+  }
+  if (f.length === 9) return pick([0, 2, 4, 6, 8]);
+  let best = -99, moves = [];
+  for (const i of f) {
+    c[i] = 'O';
+    const v = minimax(c, 'X', 1);
+    c[i] = '';
+    if (v > best) { best = v; moves = [i]; } else if (v === best) moves.push(i);
+  }
+  return pick(moves);
+}
+
+/* ---------- Spielablauf ---------- */
+function play(i) {
+  if (S.over || S.cells[i]) return;
+  S.cells[i] = S.turn;
+  const r = check(S.cells);
+  if (r) {
+    S.over = true; S.win = r.line; S.result = r.who;
+    S.score[S.mode][r.who]++;
+    overAt = performance.now();
+    save();
+  } else {
+    S.turn = S.turn === 'X' ? 'O' : 'X';
+  }
+  render();
+  maybeAI();
+}
+function maybeAI() {
+  clearTimeout(aiTimer);
+  if (S.mode !== 'pc' || S.over || S.turn !== 'O') return;
+  aiTimer = setTimeout(() => {
+    if (S.mode === 'pc' && !S.over && S.turn === 'O') play(aiMove());
+  }, 520);
+}
+function clearBoard(starter) {
+  clearTimeout(aiTimer);
+  S.cells = Array(9).fill('');
+  S.starter = starter; S.turn = starter;
+  S.over = false; S.win = null; S.result = null;
+}
+function newRound() {
+  clearBoard(S.starter === 'X' ? 'O' : 'X');
+  render();
+  maybeAI();
+}
+function setMode(m) {
+  if (S.mode === m) return;
+  S.mode = m;
+  clearBoard('X');
+  save(); render();
+}
+function setLevel(l) {
+  S.level = l;
+  save(); render();
+}
+
+/* ---------- Anzeige ---------- */
+function tally(n) {
+  const shown = Math.min(n, 15);
+  let out = '';
+  for (let g = 0; g * 5 < shown; g++) {
+    const k = Math.min(5, shown - g * 5);
+    let p = '';
+    for (let j = 0; j < Math.min(k, 4); j++) p += 'M' + (5 + j * 6) + ' 3.5l' + (j % 2 - 1) + ' 17';
+    if (k === 5) p += 'M1 17L27 7';
+    out += '<svg viewBox="0 0 28 24" aria-hidden="true"><path d="' + p + '"/></svg>';
+  }
+  return out;
+}
+function texts() {
+  const pc = S.mode === 'pc';
+  if (S.over) {
+    const hint = TOUCH ? (pc ? 'Tippe auf die Tafel für die nächste Runde' : 'Tippt auf die Tafel für die nächste Runde') : (pc ? 'Klicke auf die Tafel für die nächste Runde' : 'Klickt auf die Tafel für die nächste Runde');
+    if (S.result === 'D') return ['Unentschieden!', 'D', hint];
+    if (pc) return [S.result === 'X' ? 'Du gewinnst!' : 'Der Computer gewinnt!', S.result, hint];
+    return [S.result + ' gewinnt!', S.result, hint];
+  }
+  const hint = S.cells.some(Boolean) ? '' : 'Wer zuerst drei in einer Reihe hat, gewinnt';
+  if (pc) return [S.turn === 'X' ? 'Du bist dran' : 'Der Computer überlegt …', S.turn, hint];
+  return [S.turn + ' ist dran', S.turn, hint];
+}
+function render(animate) {
+  const anim = animate !== false;
+  for (let i = 0; i < 9; i++) {
+    const v = S.cells[i], b = cells[i];
+    if (drawn[i] !== v) {
+      b.innerHTML = v ? MARK[v] : '';
+      b.className = 'cell' + (v ? ' m' + v : '');
+      if (v) {
+        const s = b.firstChild;
+        s.style.transform = 'rotate(' + (Math.random() * 14 - 7).toFixed(1) + 'deg) scale(' + (0.9 + Math.random() * 0.1).toFixed(2) + ')';
+        if (!anim) s.classList.add('still');
+      }
+      drawn[i] = v;
+      b.setAttribute('aria-label', 'Feld ' + (i + 1) + ', ' + (v || 'leer'));
+    }
+    b.classList.toggle('dim', !!(S.win && S.win.indexOf(i) < 0));
+  }
+
+  const key = S.win ? S.win.join('') : '';
+  if (key !== lineKey) {
+    lineKey = key;
+    if (S.win) {
+      const p = i => [50 + 100 * (i % 3), 50 + 100 * (i / 3 | 0)];
+      const a = p(S.win[0]), c = p(S.win[2]);
+      const dx = c[0] - a[0], dy = c[1] - a[1], len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+      const sx = a[0] - ux * 36, sy = a[1] - uy * 36, ex = c[0] + ux * 36, ey = c[1] + uy * 36;
+      const mx = (sx + ex) / 2 - uy * 5, my = (sy + ey) / 2 + ux * 5;
+      winPath.setAttribute('d', 'M' + sx + ' ' + sy + 'Q' + mx + ' ' + my + ' ' + ex + ' ' + ey);
+      winPath.setAttribute('class', 'win show' + (anim ? '' : ' still'));
+    } else {
+      winPath.setAttribute('class', 'win');
+      winPath.removeAttribute('d');
+    }
+  }
+
+  const t = texts();
+  statusEl.textContent = t[0];
+  statusEl.dataset.who = t[1];
+  hintEl.textContent = t[2];
+
+  const pc = S.mode === 'pc', sc = S.score[S.mode];
+  $('labX').textContent = pc ? 'Du' : 'X';
+  $('labO').textContent = pc ? 'Computer' : 'O';
+  for (const k of ['X', 'D', 'O']) {
+    $('n' + k).textContent = sc[k];
+    $('t' + k).innerHTML = tally(sc[k]);
+  }
+  $('scX').classList.toggle('on', S.over ? S.result === 'X' : S.turn === 'X');
+  $('scO').classList.toggle('on', S.over ? S.result === 'O' : S.turn === 'O');
+  $('scD').classList.toggle('on', S.over && S.result === 'D');
+
+  $('m-2p').setAttribute('aria-pressed', String(!pc));
+  $('m-pc').setAttribute('aria-pressed', String(pc));
+  $('levels').hidden = !pc;
+  for (const l of ['leicht', 'mittel', 'schwer']) $('l-' + l).setAttribute('aria-pressed', String(S.level === l));
+
+  if (hot && hot.snapshot) hot.snapshot(() => S);
+}
+
+/* ---------- Merken ---------- */
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ score: S.score, mode: S.mode, level: S.level })); } catch (e) {}
+}
+function merge(o) {
+  if (!o || typeof o !== 'object') return;
+  if (o.mode === '2p' || o.mode === 'pc') S.mode = o.mode;
+  if (['leicht', 'mittel', 'schwer'].indexOf(o.level) >= 0) S.level = o.level;
+  for (const m of ['2p', 'pc']) for (const k of ['X', 'O', 'D']) {
+    const v = o.score && o.score[m] && o.score[m][k];
+    if (Number.isInteger(v) && v >= 0) S.score[m][k] = v;
+  }
+  if (Array.isArray(o.cells) && o.cells.length === 9 && o.cells.every(v => v === '' || v === 'X' || v === 'O')) {
+    S.cells = o.cells.slice();
+    if (o.turn === 'X' || o.turn === 'O') S.turn = o.turn;
+    if (o.starter === 'X' || o.starter === 'O') S.starter = o.starter;
+    const r = check(S.cells);
+    S.over = !!r; S.win = r ? r.line : null; S.result = r ? r.who : null;
+  }
+}
+function start(d) {
+  try { merge(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) {}
+  merge(d);
+  render(false);
+  maybeAI();
+}
+
+/* ---------- Bedienung ---------- */
+boardEl.addEventListener('click', e => {
+  const b = e.target.closest('.cell');
+  if (!b) return;
+  if (S.over) { if (performance.now() - overAt > 600) newRound(); return; }
+  if (S.mode === 'pc' && S.turn === 'O') return;
+  play(+b.dataset.i);
+});
+$('again').addEventListener('click', newRound);
+$('clear').addEventListener('click', () => { S.score[S.mode] = { X: 0, O: 0, D: 0 }; save(); render(); });
+$('m-2p').addEventListener('click', () => setMode('2p'));
+$('m-pc').addEventListener('click', () => setMode('pc'));
+for (const l of ['leicht', 'mittel', 'schwer']) $('l-' + l).addEventListener('click', () => setLevel(l));
+
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>

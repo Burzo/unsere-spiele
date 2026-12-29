@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Unsere Spiele</title>
+<meta name="description" content="Unsere selbst gemachten Spiele zum Spielen im Browser, am Handy und am Computer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#fff6e5; --ink:#2b2140; --soft:#6b5f80; --card:#ffffff; --line:#f0dfc0;
+  --sun:#ffd23f; --sun-dark:#c99a10; --pink:#ff6fa8; --sky:#5bc0f8; --night:#3b2a5c;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --bg:#1b1530; --ink:#f5f0ff; --soft:#b9afd0; --card:#272042; --line:#3a3160; }
+}
+:root[data-theme="dark"]{ --bg:#1b1530; --ink:#f5f0ff; --soft:#b9afd0; --card:#272042; --line:#3a3160; }
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:500 17px/1.45 Fredoka, system-ui, sans-serif;
+  padding:0 max(16px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background-image:radial-gradient(circle at 12% 8%, rgba(255,210,63,.35) 0 90px, transparent 91px),
+                   radial-gradient(circle at 92% 4%, rgba(91,192,248,.30) 0 70px, transparent 71px);
+  background-repeat:no-repeat;
+}
+header{max-width:1100px; margin:0 auto; padding:max(28px, env(safe-area-inset-top)) 0 18px; text-align:center}
+h1{
+  margin:0; font-size:clamp(38px, 9vw, 64px); line-height:1.05; font-weight:700; color:var(--sun);
+  text-shadow:0 3px 0 #b3540f, 0 6px 14px rgba(0,0,0,.15); letter-spacing:.5px;
+}
+header p{margin:10px auto 0; max-width:34em; color:var(--soft); font-size:18px}
+main{max-width:1100px; margin:0 auto}
+ul{list-style:none; margin:0; padding:0; display:grid; gap:18px; grid-template-columns:repeat(auto-fill, minmax(min(100%, 300px), 1fr))}
+.card{
+  display:flex; flex-direction:column; height:100%; text-decoration:none; color:inherit;
+  background:var(--card); border:3px solid var(--line); border-radius:24px; overflow:hidden;
+  box-shadow:0 6px 0 var(--line); transition:transform .15s ease, box-shadow .15s ease, border-color .15s;
+  -webkit-tap-highlight-color:transparent;
+}
+.card:hover{transform:translateY(-4px); box-shadow:0 10px 0 var(--line); border-color:var(--sun)}
+.card:active{transform:translateY(2px); box-shadow:0 2px 0 var(--line)}
+.card:focus-visible{outline:4px solid var(--sky); outline-offset:3px}
+.pic{position:relative; aspect-ratio:16/10; background:#cfe8ff; overflow:hidden}
+.pic img{width:100%; height:100%; object-fit:cover; display:block}
+.tag{
+  align-self:flex-start; padding:2px 12px; border-radius:999px;
+  font-size:15px; font-weight:600; background:var(--sun); color:#2b1d0e; box-shadow:0 2px 0 var(--sun-dark);
+}
+.tag.spooky{background:var(--night); color:#fff; box-shadow:0 2px 0 #1a1030}
+.txt{padding:14px 18px 18px; display:flex; flex-direction:column; gap:6px; flex:1}
+h2{margin:0; font-size:24px; line-height:1.15; font-weight:700}
+.txt p{margin:0; color:var(--soft); font-size:16.5px}
+.play{
+  margin-top:auto; align-self:flex-start; display:inline-flex; align-items:center; gap:8px;
+  min-height:44px; padding:0 20px; border-radius:999px; background:var(--sun); color:#2b1d0e;
+  font-weight:600; font-size:18px; box-shadow:0 4px 0 var(--sun-dark);
+}
+.play svg{width:18px; height:18px; fill:currentColor}
+footer{max-width:1100px; margin:30px auto 0; text-align:center; color:var(--soft); font-size:15px}
+@media (prefers-reduced-motion: reduce){ .card{transition:none} .card:hover{transform:none} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Unsere Spiele</h1>
+  <p>Alle Spiele haben wir selbst gemacht. Du kannst sie am Handy, am Tablet und am Computer spielen. Tippe auf ein Spiel und leg los!</p>
+</header>
+<main>
+  <ul id="games"></ul>
+</main>
+<footer>Selbst gemacht mit viel Fantasie und ein bisschen Hilfe von Claude.</footer>
+
+<script>
+const GAMES = [
+  { dir: 'spiele-rallye', title: 'Super-Spiele-Rallye', tag: '5 Spiele in einem', text: 'Fahr ein Kart-Rennen, lauf durch die Berge, fang Fische und Mäuse und stapel den größten Burger – fünf Spiele in einer Rallye!' },
+  { dir: 'messer-salto', title: 'Messer-Salto', text: 'Tippe, damit das Messer Saltos schlägt, von Dach zu Dach springt und Obst, Torten und Chipstüten zerschneidet – aber pass auf die rosa Stacheln auf!' },
+  { dir: 'affenflucht', title: 'Die große Affenflucht', text: 'Hilf dem Affen, aus dem Zoo zu fliehen: Renn durch die Stadt, sammle Bananen und spring über verrückte Hindernisse bis zur großen Brücke!' },
+  { dir: 'donut-flucht', title: 'Donut-Flucht', text: 'Flitz mit deinem Cabrio vor der Polizei davon, weich Hindernissen aus und lenk die Polizisten mit Donuts ab!' },
+  { dir: 'katz-und-duesenmaus', title: 'Katz & Düsenmaus', text: 'Fahr mit deinem Katzen-Auto über die Regenbogenstrecke und fang so viele Düsenmäuse, wie du in zwei Minuten schaffst!' },
+  { dir: 'katzen-kart', title: 'Katzen-Kart', text: 'Fahr mit deiner Katze im Kart über die Regenbogen-Strecke, sammle Obst für Turbo und fang die frechen Düsen-Mäuse!' },
+  { dir: 'boba-nyan-cafe', title: 'Boba Nyan-Café', text: 'Süße Tiere zeigen dir, welchen Bubble Tea sie wollen: Toppings rein, Tee zapfen, Becher versiegeln und servieren!' },
+  { dir: 'fischfang', title: 'Fischfang im Meer', text: 'Tauch ins Meer und fang mit deinem Netz 150 bunte Fische – aber pass auf, dass kein Müll ins Netz kommt!' },
+  { dir: 'schaedlings-alarm', title: 'Schädlings-Alarm', text: 'Hau die frechen Würmer, Maulwürfe, Schnecken und Käfer weg, bevor sie dein Gemüse fressen – aber lass die Vögel und die Kuh in Ruhe!' },
+  { dir: 'naschmonster-kart', title: 'Naschmonster-Kart', text: 'Fahr mit deinem Naschmonster ein Kart-Rennen durchs Süßigkeitenland, schnapp dir Süßes für mehr Tempo und weich Bomben und Mauern aus!' },
+  { dir: 'naschmonster-fahrt', title: 'Naschmonster-Fahrt', text: 'Lenk das kleine Naschmonster durch eine bunte Süßigkeiten-Welt, sammle Bonbons und Donuts und weich Mauern und Bomben aus!' },
+  { dir: 'naschmonster-sprint', title: 'Naschmonster-Sprint', text: 'Hüpf mit dem kleinen Naschmonster über Lakritz-Stacheln und Chilis und sammle so viele Süßigkeiten, wie du kannst!' },
+  { dir: 'tic-tac-toe', title: 'Tafel-Tic-Tac-Toe', tag: 'Zu zweit', text: 'Spiel Tic-Tac-Toe auf der Schultafel – zu zweit oder gegen den Computer!' },
+  { dir: 'nachtaufzug', title: 'Nachtaufzug', tag: 'Gruselig · ab 10', spooky: true, text: 'Nachts im alten Haus fährst du mit dem Aufzug zum Dach: Lass alle Menschen herein, aber schließ die Tür, bevor ein Monster hereinkommt.' }
+];
+const list = document.getElementById('games');
+for (const g of GAMES) {
+  const li = document.createElement('li');
+  const a = document.createElement('a'); a.className = 'card'; a.href = g.dir + '/';
+  const pic = document.createElement('div'); pic.className = 'pic';
+  const img = document.createElement('img'); img.src = g.dir + '/vorschau.jpg'; img.alt = 'Bild aus dem Spiel ' + g.title; img.loading = 'lazy'; img.width = 1200; img.height = 750;
+  pic.append(img);
+  const txt = document.createElement('div'); txt.className = 'txt';
+  if (g.tag) { const t = document.createElement('span'); t.className = 'tag' + (g.spooky ? ' spooky' : ''); t.textContent = g.tag; txt.append(t); }
+  const h = document.createElement('h2'); h.textContent = g.title;
+  const p = document.createElement('p'); p.textContent = g.text;
+  const play = document.createElement('span'); play.className = 'play';
+  play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Spielen';
+  txt.append(h, p, play); a.append(pic, txt); li.append(a); list.append(li);
+}
+</script>
+</body>
+</html>

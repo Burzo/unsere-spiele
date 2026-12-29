@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Schädlings-Alarm</title>
+<meta name="claude:search" content="Schädlings-Alarm: ein verrücktes 3D-Reaktionsspiel. Du bist Bauer im Dorf oder in der Stadt und haust die Gartenschädlinge weg, bevor sie dein Gemüse fressen. Würmer mit Partyhüten, Maulwürfe mit Sonnenbrillen, Schnecken, Käfer, eine Nacktschnecke auf dem Skateboard und ein Wurm-Chef im Anzug tauchen im Beet auf. Vögel und eine Kuh auf Rollschuhen sind im Weg. Tippe die Schädlinge so schnell du kannst an. Am Ende siehst du deine Reaktionszeiten. Ein Hau-den-Maulwurf-Spiel mit Three.js.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;background:#8fd3ff;font-family:Fredoka,system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0;cursor:crosshair;touch-action:none}
+body.swatting #stage{cursor:none}
+#swat{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:5;display:none}
+body.swatting #swat{display:block}
+#swat svg{position:absolute;left:-36px;top:-32px;width:72px;height:170px;transform-origin:36px 32px;transform:rotate(-24deg);filter:drop-shadow(0 6px 4px rgba(0,0,0,.35))}
+#swat.hit svg{animation:swat .2s ease-out}
+@keyframes swat{0%{transform:rotate(-24deg) scale(1.3)}35%{transform:rotate(-30deg) scale(.74)}100%{transform:rotate(-24deg) scale(1)}}
+canvas{display:block}
+.hud{position:fixed;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.pill{background:rgba(40,28,14,.66);border:2px solid rgba(255,255,255,.35);border-radius:22px;padding:6px 14px}
+.pill b{font-size:30px;line-height:1;display:block}
+.pill span{font-size:14px;opacity:.9;display:block}
+.pill.bad{background:rgba(190,40,40,.85)}
+#time{position:fixed;left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));height:14px;border-radius:99px;background:rgba(40,28,14,.5);overflow:hidden;pointer-events:none}
+#bar{height:100%;width:100%;background:#ffd23f;border-radius:99px}
+.btns{display:flex;gap:8px;pointer-events:auto;flex:none}
+button{font:600 18px Fredoka,system-ui,sans-serif;color:#33210c;background:#ffd23f;border:0;border-radius:999px;min-height:44px;min-width:44px;padding:0 18px;cursor:pointer;box-shadow:0 4px 0 #c99a10}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #c99a10}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button.light{background:rgba(255,255,255,.92);box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.btns button{padding:0;width:48px;height:48px;display:grid;place-items:center}
+button svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+#snd.off .wave,#snd:not(.off) .mute{display:none}
+#menu{position:fixed;inset:0;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));touch-action:pan-y;background:rgba(40,28,14,.3);overflow:auto}
+.card{max-width:560px;width:100%;text-align:center;background:rgba(56,38,18,.9);border:3px solid rgba(255,255,255,.4);border-radius:30px;padding:22px 20px 24px}
+h1{font-size:46px;line-height:1.05;margin:0 0 8px;color:#ffd23f;text-shadow:0 3px 0 #b3540f}
+.card p{font-size:17px;line-height:1.4;margin:0 0 6px;white-space:pre-line}
+.pickrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:14px}
+.pickrow button{border-radius:22px;padding:12px 14px;text-align:left;min-height:110px;display:block}
+.pickrow b{display:block;font-size:22px;margin-bottom:2px}
+.pickrow span{display:block;font-size:15px;font-weight:500;line-height:1.3}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+#banner{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%) scale(.4);font-size:clamp(22px,min(6.5vw,9vh),52px);font-weight:700;color:#ffd23f;text-shadow:0 4px 0 #b3540f,0 0 24px rgba(0,0,0,.35);opacity:0;pointer-events:none;text-align:center;width:94vw;transition:transform .4s cubic-bezier(.3,1.6,.5,1),opacity .3s}
+#banner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.pop{position:fixed;font-size:30px;font-weight:700;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.45);pointer-events:none;white-space:nowrap;animation:up .95s ease-out forwards}
+.pop.gold{color:#ffd23f;font-size:36px}.pop.bad{color:#ff6b6b;font-size:36px}.pop.word{color:#fff06a;font-size:40px;animation-duration:.7s}
+@keyframes up{from{transform:translate(-50%,-50%) scale(.6) rotate(-4deg);opacity:1}to{transform:translate(-50%,-190%) scale(1.25) rotate(3deg);opacity:0}}
+#err{position:fixed;inset:0;display:grid;place-items:center;font-size:20px;padding:20px;text-align:center}
+@media (max-width:560px){.pill b{font-size:22px}.pill span{font-size:13px}.pill{padding:5px 10px}.btns button{width:44px;height:44px}.btns{gap:5px}h1{font-size:36px}.pickrow button{min-height:0}}
+@media (max-height:500px){h1{font-size:32px;margin-bottom:4px}.card{padding:12px 16px 14px;max-width:720px}.card p{font-size:15px;line-height:1.3}.pickrow{margin-top:8px;gap:10px}.pickrow button{min-height:0;padding:8px 12px}.pickrow b{font-size:19px}.pickrow span{font-size:14px}.row{margin-top:6px}}
+@media (prefers-reduced-motion:reduce){.pop{animation-duration:.01s}#banner{transition:none}#swat.hit svg{animation:none}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<div class="hud">
+  <div class="stats">
+    <div class="pill" id="ppill"><b id="score">0</b><span>Punkte</span></div>
+    <div class="pill"><b id="crops">12</b><span>Gemüse übrig</span></div>
+    <div class="pill"><b id="react">–</b><span>Ø Reaktion</span></div>
+  </div>
+  <div class="btns">
+    <button class="light" id="fs" aria-label="Vollbild an oder aus" title="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="light" id="snd" aria-label="Ton an oder aus" title="Ton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/><path class="mute" d="M17 9l5 6M22 9l-5 6"/></svg></button>
+    <button class="light" id="pause" aria-label="Pause" title="Pause (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="3.6"/></svg></button>
+  </div>
+</div>
+<div id="time"><div id="bar"></div></div>
+<div id="banner"></div>
+<div id="swat" aria-hidden="true"><svg viewBox="0 0 72 170">
+  <rect x="32" y="58" width="8" height="84" rx="4" fill="#f2f2f2" stroke="#8f98a3" stroke-width="2"/>
+  <rect x="29" y="128" width="14" height="40" rx="7" fill="#2a7de1"/>
+  <rect x="5" y="3" width="62" height="58" rx="12" fill="#e53935" fill-opacity=".8" stroke="#a8161b" stroke-width="5"/>
+  <path d="M17 6v52M27 6v52M36 6v52M45 6v52M55 6v52M8 15h56M8 25h56M8 34h56M8 43h56M8 52h56" stroke="#a8161b" stroke-width="2.2" fill="none"/>
+</svg></div>
+
+<div id="menu">
+  <div class="card">
+    <h1 id="mtitle">Schädlings-Alarm</h1>
+    <p id="mtext">Die Schädlinge wollen dein Gemüse fressen. Tippe sie so schnell du kannst an!
+Jedes Gemüse hält einen Biss aus. Hau nicht die Vögel. Hau nicht die Kuh.
+Wer ist heute Bauer?</p>
+    <div class="row"><button id="resume" hidden>Weiter</button></div>
+    <div class="pickrow">
+      <button class="light" id="village"><b>Dorf-Bauer</b><span>Strohhut, Riesen-Gummistiefel, Nerven wie Drahtseile. Die Schädlinge bleiben etwas länger draußen.</span></button>
+      <button class="light" id="city"><b>Stadt-Bauer</b><span>Anzug, Kaffeebecher, haut mit dem Laptop auf dem Dach. Die Schädlinge verstecken sich schneller, aber blitzschnelle Treffer geben Extra-Punkte.</span></button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+{
+if (!window.THREE) {
+  document.body.insertAdjacentHTML('beforeend', '<div id="err">Das Spiel konnte nicht laden. Bitte lade die Seite neu.</div>');
+} else {
+const $ = id => document.getElementById(id);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+$('stage').appendChild(renderer.domElement);
+let scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.1, 500);
+
+// ---------- helpers ----------
+const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
+const P = (x, y, z) => new THREE.Vector3(x, y, z);
+const mats = new Map();
+const M = (c, o) => {
+  if (o) return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.7 }, o));
+  let m = mats.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }); mats.set(c, m); } return m;
+};
+const put = (p, geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, typeof m === 'number' ? M(m) : m); o.position.set(x, y, z); p.add(o); return o; };
+const grp = (p, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); if (p) p.add(g); return g; };
+const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), C = (a, b, h, s = 16) => new THREE.CylinderGeometry(a, b, h, s);
+const S = (r, w = 16, h = 12) => new THREE.SphereGeometry(r, w, h), K = (r, h, s = 10) => new THREE.ConeGeometry(r, h, s);
+const CAP = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10);
+const HALF = (r) => new THREE.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+const eyes = (g, x, y, z, r = 0.13) => { for (const s of [-1, 1]) { put(g, S(r, 10, 8), 0xffffff, s * x, y, z); put(g, S(r * 0.5, 8, 6), 0x111111, s * x, y, z + r * 0.75); } };
+
+function newScene(bg, near, far) {
+  scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  scene = new THREE.Scene(); scene.background = new THREE.Color(bg); scene.fog = new THREE.Fog(bg, near, far);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.0));
+  const s = new THREE.DirectionalLight(0xffffff, 0.8); s.position.set(6, 14, 8); scene.add(s);
+}
+
+// ---------- field ----------
+let cols = 4, rows = 3, SX = 3.2, SZ = 2.8, FW = 14.8, FD = 10.4, farmerType = 'village';
+let crops = [], holes = [], farmer = null, weapon = null, clouds = [];
+const CROP = [
+  g => { put(g, S(0.24, 10, 8), 0xff8a1f, 0, 0.1, 0); for (let i = 0; i < 4; i++) { const l = put(g, K(0.11, 0.8, 6), 0x3fae5a, Math.cos(i * 1.6) * 0.14, 0.55, Math.sin(i * 1.6) * 0.14); l.rotation.set(Math.sin(i * 1.6) * 0.4, 0, -Math.cos(i * 1.6) * 0.4); } },
+  g => { put(g, S(0.52), 0x9ccc4a, 0, 0.42, 0).scale.y = 0.85; for (let i = 0; i < 5; i++) { const a = i * 1.26, l = put(g, S(0.45, 10, 8), 0x66bb3a, Math.cos(a) * 0.38, 0.3, Math.sin(a) * 0.38); l.scale.set(1, 0.75, 0.35); l.rotation.y = -a + Math.PI / 2; } },
+  g => { put(g, S(0.58), 0xff8a1f, 0, 0.42, 0).scale.y = 0.75; put(g, C(0.06, 0.09, 0.25, 6), 0x2e7d32, 0, 0.9, 0); for (let i = 0; i < 6; i++) put(g, S(0.2, 8, 6), 0xf57c00, Math.cos(i * 1.05) * 0.44, 0.42, Math.sin(i * 1.05) * 0.44).scale.y = 1.9; }
+];
+function winTex() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#5c6f8c'; x.fillRect(0, 0, 64, 128);
+  for (let j = 0; j < 8; j++) for (let i = 0; i < 4; i++) { x.fillStyle = Math.random() < 0.35 ? '#ffe9a6' : '#9fc4e8'; x.fillRect(4 + i * 15, 4 + j * 16, 10, 10); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+function makeFarmer(type) { // faces +z
+  const g = grp(), city = type === 'city', suit = city ? 0x2b3147 : 0x2f6fd0, arm = city ? 0x2b3147 : 0xd94343;
+  for (const s of [-1, 1]) { put(g, CAP(0.2, 0.7), city ? 0x23293a : 0x2f6fd0, s * 0.3, 0.6, 0); put(g, B(0.36, 0.2, 0.6), city ? 0x111111 : 0x2e7d32, s * 0.3, 0.1, 0.1); }
+  put(g, CAP(0.58, 0.8), suit, 0, 1.7, 0);
+  if (city) { put(g, B(0.3, 0.9, 0.1), 0xffffff, 0, 1.85, 0.55); put(g, B(0.14, 0.75, 0.12), 0xe53935, 0, 1.8, 0.6); }
+  else { put(g, B(0.8, 0.5, 0.1), 0xd94343, 0, 2.2, 0.5); put(g, B(0.1, 0.6, 0.12), 0x2f6fd0, -0.3, 2.3, 0.52); put(g, B(0.1, 0.6, 0.12), 0x2f6fd0, 0.3, 2.3, 0.52); }
+  put(g, S(0.5), 0xf3c29d, 0, 2.95, 0); put(g, S(0.09, 8, 6), 0xe8a383, 0, 2.9, 0.5);
+  if (city) { put(g, HALF(0.53), 0x1b1d22, 0, 3.0, -0.03); put(g, B(0.8, 0.2, 0.12), 0x111111, 0, 3.05, 0.45); }
+  else { eyes(g, 0.18, 3.05, 0.42, 0.09); put(g, S(0.36, 12, 8), 0xf2f2f2, 0, 2.68, 0.28).scale.set(1, 0.8, 0.6); put(g, C(1.0, 1.0, 0.06, 20), 0xe8c66a, 0, 3.33, 0); put(g, C(0.5, 0.56, 0.42, 16), 0xe8c66a, 0, 3.55, 0); put(g, C(0.57, 0.57, 0.1, 16), 0xd94343, 0, 3.42, 0); }
+  put(g, CAP(0.16, 0.8), arm, -0.8, 1.75, 0).rotation.z = -0.25;
+  g.arm = grp(g, 0.75, 2.2, 0); put(g.arm, CAP(0.16, 0.8), arm, 0.25, 0.4, 0.1).rotation.z = -0.5; put(g.arm, S(0.17, 10, 8), 0xf3c29d, 0.5, 0.9, 0.1);
+  if (city) { put(g.arm, C(0.16, 0.13, 0.4, 12), 0xffffff, 0.5, 1.2, 0.1); put(g.arm, C(0.17, 0.17, 0.06, 12), 0x6b3e1f, 0.5, 1.42, 0.1); }
+  g.scale.setScalar(1.25); return g;
+}
+function makeWeapon(type) {
+  const g = grp(scene);
+  if (type === 'city') { put(g, B(1.5, 0.1, 1.05), 0xc9cfd6, 0, 0.1, 0); put(g, B(1.5, 0.06, 1.05), 0x8f98a3, 0, 0.19, 0); put(g, C(0.14, 0.14, 0.02, 12), 0xffffff, 0, 0.23, 0); }
+  else { put(g, B(0.62, 0.1, 1.3), 0x1b1d22, 0, 0.05, 0.15); put(g, B(0.58, 0.4, 1.25), 0x2e7d32, 0, 0.3, 0.15); put(g, C(0.3, 0.34, 1.1, 12), 0x2e7d32, 0, 0.95, -0.25); put(g, C(0.33, 0.33, 0.12, 12), 0x1b5e20, 0, 1.5, -0.25); }
+  g.visible = false; return g;
+}
+function build(type) {
+  farmerType = type; const city = type === 'city', a = innerWidth / innerHeight;
+  newScene(city ? 0xc7ddf4 : 0x8fd3ff, 60, 170);
+  cols = a < 0.8 ? 3 : 4; rows = 12 / cols; SX = a < 0.8 ? 2.7 : 3.2; FW = cols * SX + 2; FD = rows * SZ + 2;
+  if (city) { // rooftop garden between skyscrapers
+    put(scene, new THREE.PlaneGeometry(600, 600), 0x4a5568, 0, -45, 0).rotation.x = -Math.PI / 2;
+    put(scene, B(FW + 16, 46, FD + 16), 0x9aa3ad, 0, -23.06, 0);
+    for (const [w, d, x, z] of [[FW + 16, 0.6, 0, -FD / 2 - 7.7], [FW + 16, 0.6, 0, FD / 2 + 7.7], [0.6, FD + 16, -FW / 2 - 7.7, 0], [0.6, FD + 16, FW / 2 + 7.7, 0]]) put(scene, B(w, 1, d), 0x7d8793, x, 0.5, z);
+    const tex = winTex();
+    for (let i = 0; i < 26; i++) {
+      const h = rnd(30, 85), w = rnd(7, 13), t = tex.clone(); t.needsUpdate = true; t.repeat.set(w / 5, h / 9);
+      const side = i % 3, x = side === 0 ? rnd(-70, 70) : (side === 1 ? -1 : 1) * rnd(FW / 2 + 16, 70), z = side === 0 ? rnd(-90, -FD / 2 - 18) : rnd(-80, 10);
+      put(scene, B(w, h, w), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }), x, h / 2 - 45, z);
+    }
+    for (const [x, z] of [[-FW / 2 - 4, -FD / 2 - 3], [FW / 2 + 4.5, -FD / 2 - 2]]) { put(scene, B(2.4, 1.4, 1.8), 0xcfd6dd, x, 0.7, z); put(scene, C(0.6, 0.6, 0.1, 14), 0x596069, x, 1.45, z); }
+    const wt = grp(scene, FW / 2 + 4, 0, -FD / 2 - 5.5); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) put(wt, B(0.2, 3, 0.2), 0x6b3e1f, x, 1.5, z); put(wt, C(1.7, 1.7, 2.6, 14), 0x8a5a2b, 0, 4.3, 0); put(wt, K(1.9, 1.2, 14), 0x596069, 0, 6.2, 0);
+  } else { // village
+    put(scene, new THREE.PlaneGeometry(600, 600), 0x6cc24a, 0, -0.06, 0).rotation.x = -Math.PI / 2;
+    for (let i = 0; i < 5; i++) put(scene, S(30, 20, 10), 0x5cb346, -90 + i * 45 + rnd(-8, 8), -6, -75 - (i % 2) * 12).scale.y = 0.55;
+    const barn = grp(scene, -FW / 2 - 3, 0, -FD / 2 - 9); put(barn, B(8, 5.5, 6.5), 0xc0392b, 0, 2.75, 0); const rf = put(barn, C(0.01, 5.9, 3, 4), 0x6b3e1f, 0, 7, 0); rf.rotation.y = Math.PI / 4; rf.scale.set(1, 1, 0.82);
+    put(barn, B(2.6, 3.4, 0.2), 0xffffff, 0, 1.7, 3.3); put(barn, B(2.2, 3, 0.22), 0x8e2a1f, 0, 1.6, 3.32);
+    put(scene, C(1.7, 1.7, 8, 16), 0xcfd6dd, FW / 2 + 1, 4, -FD / 2 - 10); put(scene, HALF(1.7), 0xb9c2cc, FW / 2 + 1, 8, -FD / 2 - 10);
+    for (let i = 0; i < 12; i++) { const g = grp(scene, rnd(-45, 45), 0, rnd(-40, -FD / 2 - 14)); put(g, C(0.3, 0.35, 1.6, 8), 0x7a4a26, 0, 0.8, 0); put(g, S(1.7, 10, 8), pick([0x2f8f4e, 0x3fae5a]), 0, 2.9, 0); g.scale.setScalar(rnd(1, 1.8)); }
+    for (let x = -FW / 2 - 6; x <= FW / 2 + 6; x += 2) { put(scene, B(0.22, 1.3, 0.22), 0xffffff, x, 0.65, -FD / 2 - 2.2); }
+    put(scene, B(FW + 12.4, 0.14, 0.1), 0xffffff, 0, 1.05, -FD / 2 - 2.2); put(scene, B(FW + 12.4, 0.14, 0.1), 0xffffff, 0, 0.55, -FD / 2 - 2.2);
+  }
+  put(scene, S(5, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfff2a8, fog: false }), 60, 55, -110);
+  clouds = []; for (let i = 0; i < 6; i++) { const g = grp(scene, rnd(-80, 80), rnd(26, 40), rnd(-100, -50)); for (let j = 0; j < 4; j++) put(g, S(rnd(3, 5), 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), j * 4 - 6, rnd(-1, 1), rnd(-1, 1)); clouds.push(g); }
+  // soil bed with a wooden frame
+  put(scene, B(FW, 0.3, FD), 0x7a5230, 0, -0.12, 0);
+  for (const [w, d, x, z] of [[FW + 0.6, 0.3, 0, -FD / 2 - 0.15], [FW + 0.6, 0.3, 0, FD / 2 + 0.15], [0.3, FD, -FW / 2 - 0.15, 0], [0.3, FD, FW / 2 + 0.15, 0]]) put(scene, B(w, 0.5, d), city ? 0x596069 : 0xb07a3c, x, 0.1, z);
+  for (let j = 0; j <= rows; j++) put(scene, B(FW - 0.6, 0.1, 0.45), 0x6a4526, 0, 0.02, (j - rows / 2) * SZ);
+  crops = []; holes = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const x = (i - (cols - 1) / 2) * SX - 0.5, z = (j - (rows - 1) / 2) * SZ, g = grp(scene, x, 0.03, z);
+    CROP[(i + j * 2) % 3](g); g.scale.setScalar(1.15); crops.push({ g, x, z, alive: true, s: 1.15, hp: 2 });
+    put(scene, C(0.6, 0.6, 0.04, 18), 0x3a2616, x + SX * 0.45, 0.05, z + 0.25); holes.push({ x: x + SX * 0.45, z: z + 0.25, busy: false });
+  }
+  farmer = makeFarmer(type); farmer.position.set(-FW / 2 - 2, 0, -FD / 2 + 0.5); farmer.rotation.y = 0.5; scene.add(farmer);
+  weapon = makeWeapon(type); fit();
+}
+function fit() {
+  const a = innerWidth / innerHeight, tan = Math.tan(27.5 * Math.PI / 180);
+  camera.aspect = a; const d = Math.max((FD * 0.4 + 2.4) / tan, (FW / 2 + 1) / (tan * a) + FD * 0.3);
+  camera.position.set(0, 0.8 * d, 0.6 * d + 0.3); camera.lookAt(0, 0, 0.3); camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+addEventListener('resize', fit);
+
+// ---------- state, sound, text ----------
+const T = 60;
+let playing = false, paused = false, tLeft = T, score = 0, best = 0, cropsLeft = 12, streak = 0, bestStreak = 0, bonked = 0, reactions = [], ents = [], dust = [];
+let popT = 1, birdT = 6, events = [], rave = 0, time = 0, soundOn = true, ac = null, wT = 9, wPos = P(0, 0, 0), stun = 0;
+try { best = +localStorage.getItem('pest-panic-best') || 0; } catch (e) {}
+function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } ac?.resume?.(); }
+function tone(f, d = 0.18, type = 'triangle', vol = 0.15, when = 0, slide = 1.5) {
+  if (!ac || !soundOn) return;
+  const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * slide, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.05);
+}
+// wet squash: a burst of noise through a closing filter, plus a low thump
+let noiseBuf = null;
+function squash() {
+  if (!ac || !soundOn) return;
+  try {
+    if (!noiseBuf) { noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.3), ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const t = ac.currentTime, src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = noiseBuf; src.playbackRate.value = rnd(0.8, 1.25);
+    f.type = 'lowpass'; f.Q.value = 7; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(180, t + 0.22);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+    src.connect(f).connect(g).connect(ac.destination); src.start(t); src.stop(t + 0.3);
+  } catch (e) {}
+  tone(150, 0.14, 'sine', 0.2, 0, 0.35); tone(rnd(460, 620), 0.09, 'sine', 0.06, 0.05, 0.3);
+}
+const sfx = {
+  bonk: () => { tone(190, 0.12, 'square', 0.14, 0, 0.45); tone(900 + rnd(0, 500), 0.12, 'sine', 0.1, 0.03, 1.8); },
+  thud: () => tone(120, 0.1, 'sine', 0.12, 0, 0.6), fast: () => [988, 1319].forEach((n, i) => tone(n, 0.12, 'triangle', 0.12, 0.05 + i * 0.06)),
+  squawk: () => { tone(1100, 0.16, 'sawtooth', 0.1, 0, 0.5); tone(900, 0.2, 'sawtooth', 0.1, 0.14, 0.45); },
+  moo: () => tone(150, 0.8, 'sawtooth', 0.12, 0, 0.72), munch: () => [0, 0.12, 0.24].forEach(w => tone(140, 0.07, 'square', 0.1, w, 0.7)),
+  pop: () => tone(420, 0.1, 'sine', 0.07, 0, 1.6), win: () => [523, 659, 784, 1046, 1318].forEach((n, i) => tone(n, 0.28, 'square', 0.08, i * 0.12)),
+  rave: () => [330, 440, 330, 550, 330, 660].forEach((n, i) => tone(n, 0.14, 'square', 0.07, i * 0.13, 1))
+};
+const WORDS = ['BONK!', 'PLATSCH!', 'BOING!', 'ZACK!', 'KLATSCH!', 'KA-WUMM!', 'PENG!', 'QUETSCH!'];
+const sec = n => n.toFixed(2).replace('.', ',') + ' s';
+const CEO = ['Meine Aktien!', 'Ich verklage dich!', 'Mein Bonus!', 'Ruft meinen Anwalt!', 'Ich bin der Chef!'];
+function pop(text, wp, cls) {
+  const v = wp.clone().project(camera), d = document.createElement('div');
+  d.className = 'pop ' + (cls || ''); d.textContent = text;
+  d.style.left = clamp((v.x + 1) / 2 * innerWidth, 50, innerWidth - 50) + 'px'; d.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
+  document.body.appendChild(d); setTimeout(() => d.remove(), 1000);
+}
+let bannerTO = 0;
+function banner(text, sec = 2) { const b = $('banner'); b.textContent = text; b.classList.add('on'); clearTimeout(bannerTO); bannerTO = setTimeout(() => b.classList.remove('on'), sec * 1000); }
+const avg = () => reactions.length ? reactions.reduce((a, b) => a + b, 0) / reactions.length : 0;
+function hud() {
+  $('score').textContent = score; $('crops').textContent = cropsLeft;
+  $('react').textContent = reactions.length ? sec(avg()) : '–';
+}
+function add(n, pos, cls) { score = Math.max(0, score + n); hud(); if (n < 0) { $('ppill').classList.add('bad'); setTimeout(() => $('ppill').classList.remove('bad'), 400); } }
+function puff(pos, n, color) {
+  for (let i = 0; i < n; i++) {
+    const m = put(scene, S(rnd(0.12, 0.28), 8, 6), new THREE.MeshStandardMaterial({ color, transparent: true, roughness: 1 }), pos.x, pos.y + 0.2, pos.z);
+    dust.push({ m, vx: rnd(-3, 3), vy: rnd(1.5, 4.5), vz: rnd(-3, 3), t: 0 });
+  }
+}
+
+// ---------- pests and obstacles ----------
+// every model faces +z (towards the camera); crawlers are turned with rotation.y
+function wormModel(color, big) {
+  const g = grp(); g.segs = [];
+  for (let i = 0; i < 4; i++) g.segs.push(put(g, S(0.36 - i * 0.015, 14, 10), color, 0, 0.3 + i * 0.44, 0));
+  eyes(g, 0.17, 1.72, 0.26, 0.15); put(g, S(0.08, 8, 6), 0xd9415f, 0, 1.52, 0.33).scale.set(1.6, 0.7, 0.6);
+  if (big) { put(g, B(0.16, 0.7, 0.08), 0xe53935, 0, 0.85, 0.36); put(g, B(0.34, 0.16, 0.1), 0xe53935, 0, 1.24, 0.34); put(g, C(0.42, 0.42, 0.05, 16), 0x111111, 0, 1.98, 0); put(g, C(0.28, 0.28, 0.45, 16), 0x111111, 0, 2.2, 0); put(g, B(0.5, 0.38, 0.14), 0x6b3e1f, 0.55, 0.5, 0.2); }
+  else if (Math.random() < 0.6) { const h = put(g, K(0.24, 0.55, 10), pick([0x2a7de1, 0xffd23f, 0x3fae5a, 0x9b6bff]), 0.05, 2.2, 0); h.rotation.z = -0.15; put(g, S(0.07, 8, 6), 0xffffff, 0.1, 2.48, 0); }
+  else { put(g, C(0.36, 0.36, 0.05, 14), 0x23293a, 0, 2.0, 0); put(g, C(0.22, 0.24, 0.34, 14), 0x23293a, 0, 2.18, 0); }
+  return g;
+}
+function moleModel() {
+  const g = grp(); put(g, CAP(0.6, 0.7), 0x6b4a34, 0, 0.75, 0); put(g, S(0.36), 0xe9c9a6, 0, 0.6, 0.38).scale.set(1, 1.2, 0.6);
+  put(g, S(0.14, 10, 8), 0xff8fa3, 0, 1.2, 0.6); put(g, B(0.82, 0.2, 0.12), 0x111111, 0, 1.42, 0.52); put(g, B(0.9, 0.05, 0.5), 0x111111, 0, 1.44, 0.3);
+  put(g, B(0.1, 0.14, 0.05), 0xffffff, -0.06, 1.0, 0.62); put(g, B(0.1, 0.14, 0.05), 0xffffff, 0.06, 1.0, 0.62);
+  for (const s of [-1, 1]) put(g, S(0.2, 8, 6), 0xff8fa3, s * 0.62, 0.9, 0.25).scale.set(0.5, 1, 1);
+  return g;
+}
+function snailModel() { // crawlers face -z
+  const g = grp(); put(g, CAP(0.26, 1.1), 0xe9c98a, 0, 0.26, 0).rotation.x = Math.PI / 2;
+  g.shell = grp(g, 0, 0.75, 0.2); put(g.shell, S(0.55), 0xc0623a); const st = put(g.shell, new THREE.TorusGeometry(0.4, 0.09, 8, 20), 0xffd23f, 0.5, 0, 0); st.rotation.y = Math.PI / 2; put(g.shell, new THREE.TorusGeometry(0.4, 0.09, 8, 20), 0xffd23f, -0.5, 0, 0).rotation.y = Math.PI / 2;
+  for (const s of [-1, 1]) { put(g, C(0.035, 0.035, 0.5, 6), 0xe9c98a, s * 0.14, 0.7, -0.7); put(g, S(0.11, 8, 6), 0xffffff, s * 0.14, 0.98, -0.7); put(g, S(0.055, 6, 4), 0x111111, s * 0.14, 0.99, -0.79); }
+  return g;
+}
+function beetleModel() {
+  const g = grp(); put(g, S(0.55), 0xffd23f, 0, 0.42, 0).scale.set(0.85, 0.6, 1.2);
+  for (const x of [-0.3, -0.1, 0.1, 0.3]) put(g, B(0.07, 0.36, 1.1), 0x111111, x, 0.52, 0.05).scale.set(1, 1 - Math.abs(x) * 0.9, 1 - Math.abs(x) * 0.7);
+  put(g, S(0.26), 0xd9772b, 0, 0.4, -0.7); for (const s of [-1, 1]) { put(g, S(0.07, 6, 4), 0x111111, s * 0.12, 0.5, -0.92); for (const z of [-0.4, 0, 0.4]) put(g, B(0.5, 0.05, 0.06), 0x111111, s * 0.62, 0.2, z).rotation.z = s * -0.5; }
+  return g;
+}
+function slugModel() { // rides along +x, looks at the camera
+  const g = grp(); put(g, B(1.9, 0.1, 0.6), 0xe53935, 0, 0.3, 0); for (const x of [-0.65, 0.65]) for (const z of [-0.25, 0.25]) put(g, C(0.13, 0.13, 0.12, 10), 0xffffff, x, 0.14, z).rotation.x = Math.PI / 2;
+  put(g, CAP(0.28, 1.0), 0x8bc34a, 0, 0.62, 0).rotation.z = Math.PI / 2; put(g, S(0.3), 0x8bc34a, 0.65, 0.95, 0);
+  put(g, B(0.2, 0.16, 0.62), 0x111111, 0.82, 1.0, 0); for (const s of [-1, 1]) put(g, C(0.03, 0.03, 0.35, 6), 0x8bc34a, 0.65, 1.35, s * 0.14);
+  put(g, HALF(0.32), 0x2a7de1, 0.62, 1.05, 0);
+  return g;
+}
+function birdModel() {
+  const g = grp(), c = pick([0x2a7de1, 0xe53935, 0x23293a, 0xffd23f]);
+  put(g, S(0.42), c, 0, 0.55, 0).scale.set(0.9, 0.95, 1.15); put(g, S(0.3), c, 0, 1.05, 0.25); put(g, K(0.1, 0.3, 6), 0xff8a1f, 0, 1.02, 0.6).rotation.x = Math.PI / 2;
+  eyes(g, 0.14, 1.14, 0.45, 0.08); put(g, K(0.16, 0.5, 4), c, 0, 0.6, -0.6).rotation.x = -1.2;
+  g.wings = [-1, 1].map(s => { const w = grp(g, s * 0.36, 0.65, 0); put(w, S(0.36, 8, 6), new THREE.Color(c).offsetHSL(0, 0, -0.1).getHex(), s * 0.22, 0, 0).scale.set(1, 0.2, 0.8); return w; });
+  for (const s of [-1, 1]) put(g, C(0.03, 0.03, 0.3, 5), 0xff8a1f, s * 0.14, 0.15, 0);
+  return g;
+}
+function cowModel() { // rolls along +x
+  const g = grp(); put(g, B(2.6, 1.3, 1.3), 0xffffff, 0, 1.75, 0);
+  for (const [x, y, z, w] of [[-0.6, 2.1, 0.66, 0.8], [0.5, 1.5, 0.66, 0.6], [0.1, 2.41, 0, 0.9], [-0.9, 1.4, -0.66, 0.7]]) put(g, B(w, 0.5, 0.03 + (y > 2.4 ? 0.6 : 0)), 0x23293a, x, y, z);
+  const h = grp(g, 1.65, 2.2, 0); put(h, B(0.9, 0.8, 0.9), 0xffffff); put(h, B(0.4, 0.5, 0.8), 0xf7b6c2, 0.5, -0.12, 0);
+  for (const s of [-1, 1]) { put(h, K(0.09, 0.3, 6), 0xe8dcc0, 0, 0.55, s * 0.32); put(h, B(0.1, 0.2, 0.3), 0x23293a, -0.1, 0.25, s * 0.55); put(h, S(0.11, 10, 8), 0xffffff, 0.15, 0.12, s * 0.44); put(h, S(0.055, 8, 6), 0x111111, 0.17, 0.12, s * 0.53); }
+  put(g, S(0.3), 0xf7b6c2, -0.3, 1.0, 0).scale.y = 0.6; put(g, C(0.04, 0.04, 1, 5), 0xffffff, -1.45, 1.7, 0).rotation.z = 0.5;
+  for (const x of [-0.95, 0.95]) for (const z of [-0.42, 0.42]) { put(g, B(0.3, 1.0, 0.3), 0xffffff, x, 0.75, z); put(g, B(0.6, 0.14, 0.36), 0xe53935, x, 0.24, z); for (const dx of [-0.2, 0.2]) put(g, C(0.1, 0.1, 0.1, 8), 0xffd23f, x + dx, 0.1, z).rotation.x = Math.PI / 2; }
+  return g;
+}
+
+const liveTime = base => base * lerp(1, 0.7, 1 - tLeft / T) * (farmerType === 'village' ? 1.2 : 0.9);
+function spawn(kind, extra) {
+  const e = Object.assign({ kind, age: 0, hp: 1, state: 'in', cy: 1, r: 1, s: 1, base: 1 }, extra);
+  if (kind === 'worm' || kind === 'mole' || kind === 'ceo') {
+    const free = holes.filter(h => !h.busy); if (!free.length) return null;
+    e.hole = pick(free); e.hole.busy = true; e.popup = true;
+    if (kind === 'worm') { e.g = wormModel(pick([0xf48fb1, 0xff8a80, 0xce93d8, 0xffab91])); e.life = liveTime(3.0); e.cy = 1.1; e.depth = 2.9; }
+    if (kind === 'mole') { e.g = moleModel(); e.life = liveTime(1.8); e.base = 2; e.cy = 0.9; e.depth = 2; }
+    if (kind === 'ceo') { e.g = wormModel(0xf48fb1, true); e.s = 1.7; e.hp = 5; e.life = 6.5; e.base = 10; e.cy = 1.3; e.r = 1.15; e.depth = 4.6; }
+    e.g.position.set(e.hole.x, -e.depth, e.hole.z);
+  } else if (kind === 'snail' || kind === 'beetle') {
+    const alive = crops.filter(c => c.alive); if (!alive.length) return null;
+    e.target = pick(alive); e.g = kind === 'snail' ? snailModel() : beetleModel(); e.cy = 0.5; e.base = 2;
+    e.speed = kind === 'snail' ? 1.1 : 2.6; if (kind === 'snail') e.hp = 2;
+    const side = Math.random() < 0.5 ? -1 : 1, edge = Math.random() < 0.6;
+    e.g.position.set(edge ? side * (FW / 2 + 1) : rnd(-FW / 2, FW / 2), 0.05, edge ? rnd(-FD / 2, FD / 2) : side * (FD / 2 + 1)); e.ph = rnd(0, 6);
+  } else if (kind === 'slug') {
+    e.g = slugModel(); e.base = 5; e.cy = 0.7; e.r = 1.15; e.dir = Math.random() < 0.5 ? 1 : -1;
+    e.g.position.set(-e.dir * (FW / 2 + 2), 0.05, (Math.floor(rnd(0, rows + 1)) - rows / 2) * SZ); e.g.rotation.y = e.dir > 0 ? 0 : Math.PI;
+  } else if (kind === 'bird') {
+    e.g = birdModel(); e.obstacle = true; e.cy = 0.7; e.r = 0.95; e.life = rnd(4.5, 7);
+    e.home = P(rnd(-FW / 2 + 1, FW / 2 - 1), 0.05, rnd(-FD / 2 + 1, FD / 2 - 1)); e.from = P(e.home.x + rnd(-8, 8), 12, e.home.z - 10); e.g.position.copy(e.from); e.hopT = 1;
+  } else if (kind === 'cow') {
+    e.g = cowModel(); e.obstacle = true; e.cy = 1.6; e.r = 1.9; e.dir = Math.random() < 0.5 ? 1 : -1; e.cool = 0; e.spin = 0;
+    e.g.position.set(-e.dir * (FW / 2 + 4), 0.05, rnd(-FD / 2 + 1.5, FD / 2 - 1.5)); e.g.rotation.y = e.dir > 0 ? 0 : Math.PI;
+  }
+  e.g.scale.multiplyScalar(e.s); scene.add(e.g); ents.push(e); return e;
+}
+function eatCrop(c) {
+  if (!c || !c.alive) c = crops.filter(k => k.alive)[0]; if (!c) return;
+  sfx.munch(); c.hp--;
+  if (c.hp > 0) { c.s *= 0.6; c.g.scale.setScalar(c.s); pop('Knabber!', P(c.x, 1.2, c.z), 'bad'); return; } // first bite only shrinks it
+  c.alive = false; c.dying = 0.4; cropsLeft--; pop('Mampf!', P(c.x, 1.2, c.z), 'bad'); hud();
+}
+function nearestCrop(x, z) { let b = null, bd = 1e9; for (const c of crops) if (c.alive) { const d = Math.hypot(c.x - x, c.z - z); if (d < bd) { bd = d; b = c; } } return b; }
+function kill(e, c) {
+  squash(); e.state = 'dead'; e.dt = 0; streak++; bestStreak = Math.max(bestStreak, streak); bonked++;
+  let pts = e.base, cls = '', label = '';
+  if (e.kind === 'worm' || e.kind === 'mole') {
+    reactions.push(e.age); label = ' · ' + sec(e.age);
+    if (e.age < 0.5) { pts += farmerType === 'city' ? 3 : 2; cls = 'gold'; sfx.fast(); } else if (e.age < 0.9) pts += 1;
+  }
+  if (streak % 5 === 0) { pts += 2; banner(streak + ' hintereinander!', 1.2); }
+  add(pts); pop('+' + pts + label, c, cls); pop(pick(WORDS), P(c.x, c.y + 1.3, c.z), 'word');
+  if (e.kind === 'ceo') banner('Der Wurm-Chef ist gefeuert!'); if (e.kind === 'slug') banner('Skater-Schnecke erwischt!', 1.3);
+  if (farmer) farmer.jump = 0.35;
+}
+function hit(e, c) {
+  if (e.obstacle) {
+    streak = 0; stun = 0.35;
+    if (e.kind === 'bird') { add(-2); pop('−2', c, 'bad'); sfx.squawk(); banner(pick(['Nicht das Vögelchen!', 'Vögel sind Freunde!', 'Der Vogel hat eine Familie!']), 1.4); e.age = e.life; puff(c, 6, 0xffffff); }
+    else if (e.cool <= 0) { add(-1); pop('−1  MUH!', c, 'bad'); sfx.moo(); banner(pick(['Hau nicht die Kuh!', 'Die Kuh ist enttäuscht.', 'MUUUUH!']), 1.4); e.cool = 0.9; e.spin = 1; }
+    return;
+  }
+  e.hp--; puff(c, 5, 0xa87b4f);
+  if (e.hp > 0) {
+    e.flinch = 0.2; sfx.bonk();
+    if (e.kind === 'snail') { e.g.shell.visible = false; e.speed *= 2.4; pop('Nackt-Schnecke!', c, 'word'); puff(c, 6, 0xc0623a); }
+    if (e.kind === 'ceo') pop(pick(CEO), P(c.x, c.y + 1, c.z), 'word');
+    return;
+  }
+  kill(e, c);
+}
+const ray = new THREE.Raycaster(), ground = new THREE.Plane(P(0, 1, 0), 0), tmp = P(0, 0, 0), ndc = new THREE.Vector2();
+function center(e) { return P(e.g.position.x, e.g.position.y + e.cy * e.s, e.g.position.z); }
+function tap(cx, cy) {
+  if (!playing || stun > 0) return;
+  const r = renderer.domElement.getBoundingClientRect(); ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height * 2 - 1));
+  ray.setFromCamera(ndc, camera);
+  let bestE = null, bd = 1e9, bc = null;
+  for (const e of ents) {
+    if (e.state === 'dead' || e.state === 'out') continue;
+    const c = center(e); if (c.y < 0.1) continue;
+    if (ray.ray.distanceSqToPoint(c) < (e.r * e.s) ** 2) { const d = ray.ray.origin.distanceTo(c) - (e.obstacle ? 0.8 : 0); if (d < bd) { bd = d; bestE = e; bc = c; } }
+  }
+  if (bestE) { wPos.copy(bc); wPos.y = Math.max(0.1, bestE.g.position.y); hit(bestE, bc); }
+  else if (ray.ray.intersectPlane(ground, tmp)) { wPos.copy(tmp); streak = 0; sfx.thud(); puff(tmp, 3, 0xa87b4f); }
+  wT = 0; weapon.visible = true;
+}
+// the pointer is a fly swatter while a round is running
+const swat = $('swat'); let swatOn = false, swatTO = 0;
+function moveSwat(e) { swat.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)'; }
+addEventListener('pointermove', e => { if (e.pointerType !== 'touch') { swatOn = true; moveSwat(e); } });
+renderer.domElement.addEventListener('pointerleave', () => { swatOn = false; });
+renderer.domElement.addEventListener('pointerdown', e => {
+  moveSwat(e); swat.classList.remove('hit'); void swat.offsetWidth; swat.classList.add('hit');
+  swatOn = true; clearTimeout(swatTO); if (e.pointerType === 'touch') swatTO = setTimeout(() => { swatOn = false; }, 450); // on touch it only shows for the swat
+  tap(e.clientX, e.clientY);
+});
+
+// ---------- round ----------
+function start(type) {
+  audio(); build(type); ents = []; dust = []; reactions = []; score = 0; cropsLeft = 12; streak = 0; bestStreak = 0; bonked = 0; tLeft = T;
+  popT = 1.2; birdT = 6; rave = 0; stun = 0;
+  events = [[9, 'cow'], [20, 'ceo'], [30, 'rave'], [38, 'cow'], [47, 'ceo'], [53, 'rave']];
+  playing = true; paused = false; $('menu').hidden = true; $('resume').hidden = true; hud();
+  banner(type === 'city' ? 'Gemüse auf dem Hochhausdach. Was soll schon schiefgehen?' : 'Ein ruhiger Tag auf dem Bauernhof. Wahrscheinlich.', 2.2);
+}
+function finish(eaten) {
+  playing = false; sfx.win();
+  const a = avg(), fastest = reactions.length ? Math.min(...reactions) : 0, rec = score > best;
+  if (rec) { best = score; try { localStorage.setItem('pest-panic-best', best); } catch (e) {} }
+  const rank = !reactions.length ? 'Deko-Vogelscheuche' : a < 0.5 ? 'Blitz-Eichhörnchen' : a < 0.7 ? 'Wurm-Hau-Profi' : a < 0.95 ? 'Ordentliche Vogelscheuche' : 'Schlafmützen-Kartoffel';
+  $('mtitle').textContent = eaten ? 'Alles aufgefressen!' : rec ? 'Neuer Rekord!' : 'Erntezeit!';
+  $('mtext').textContent = 'Punkte: ' + score + ' · Rekord: ' + best + '\nSchädlinge erwischt: ' + bonked + ' · Gemüse gerettet: ' + cropsLeft + ' von 12\n' +
+    (reactions.length ? 'Ø Reaktion: ' + sec(a) + ' · Schnellste: ' + sec(fastest) + '\n' : '') + 'Längste Serie: ' + bestStreak + '\nDein Titel: ' + rank + '\n\nNoch mal spielen als:';
+  $('resume').hidden = true; $('menu').hidden = false; menuLockUntil = performance.now() + 1200;
+}
+function togglePause() {
+  if (playing) { playing = false; paused = true; $('mtitle').textContent = 'Pause'; $('mtext').textContent = 'Punkte: ' + score + '\nOder neu anfangen als:'; $('resume').hidden = false; $('menu').hidden = false; }
+  else if (paused) { playing = true; paused = false; $('menu').hidden = true; }
+}
+if (!matchMedia('(pointer: coarse)').matches) $('mtext').textContent = $('mtext').textContent.replace('Tippe sie', 'Klicke sie');
+let menuLockUntil = 0; // after a round ends, ignore taps for a moment so fast tapping does not skip the results
+$('village').addEventListener('click', () => { if (performance.now() > menuLockUntil) start('village'); });
+$('city').addEventListener('click', () => { if (performance.now() > menuLockUntil) start('city'); });
+$('resume').addEventListener('click', togglePause);
+$('pause').addEventListener('click', togglePause);
+addEventListener('keydown', e => { if (e.key === 'Escape' || e.key.toLowerCase() === 'p') togglePause(); });
+$('snd').addEventListener('click', () => { soundOn = !soundOn; $('snd').classList.toggle('off', !soundOn); if (soundOn) audio(); });
+{
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  const isFs = () => document.fullscreenElement || document.webkitFullscreenElement;
+  if (!req || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('fs').hidden = true;
+  $('fs').addEventListener('click', async () => {
+    try { if (isFs()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document); else await req.call(el); }
+    catch (e) { banner('Vollbild geht hier leider nicht.', 1.5); }
+  });
+}
+
+function update(dt) {
+  tLeft -= dt; stun -= dt; const t = T - tLeft;
+  // scheduled absurdity
+  while (events.length && t >= events[0][0]) {
+    const k = events.shift()[1];
+    if (k === 'cow') { spawn('cow'); banner('Eine Kuh auf Rollschuhen! Hau nicht die Kuh.', 2.4); }
+    if (k === 'ceo' && spawn('ceo')) banner('Der Wurm-Chef ist da! 5-mal hauen!', 2.4);
+    if (k === 'rave') { rave = 4; banner('WURM-PARTY!', 1.8); sfx.rave(); }
+  }
+  rave -= dt; popT -= dt; birdT -= dt;
+  if (popT <= 0 && tLeft > 0.8) {
+    popT = lerp(1.7, 0.8, t / T) * rnd(0.7, 1.3) * (rave > 0 ? 0.35 : 1);
+    const r = Math.random(), crawlers = ents.filter(e => e.kind === 'snail' || e.kind === 'beetle').length;
+    const kind = rave > 0 ? 'worm' : t > 15 && r < 0.07 ? 'slug' : t > 12 && r < 0.22 && crawlers < 3 ? 'beetle' : t > 5 && r < 0.34 && crawlers < 3 ? 'snail' : t > 8 && r < 0.54 ? 'mole' : 'worm';
+    if (spawn(kind)) sfx.pop();
+  }
+  if (birdT <= 0) { birdT = rnd(5, 8) - t * 0.03; if (ents.filter(e => e.kind === 'bird').length < 3) spawn('bird'); }
+
+  for (let i = ents.length - 1; i >= 0; i--) {
+    const e = ents[i], p = e.g.position; e.age += dt; let gone = false;
+    if (e.flinch > 0) { e.flinch -= dt; e.g.scale.setScalar(e.s * (1 + Math.sin(e.flinch * 40) * 0.12)); }
+    if (e.state === 'dead') {
+      e.dt += dt; const k = Math.min(1, e.dt / 0.09);
+      e.g.scale.set(e.s * (1 + k * 0.5), e.s * Math.max(0.1, 1 - k * 0.9), e.s * (1 + k * 0.5)); if (e.popup) p.y = Math.min(p.y, 0.02);
+      if (e.dt > 0.5) gone = true;
+    } else if (e.popup) {
+      if (e.state === 'in') { p.y = Math.min(0, p.y + e.depth / 0.22 * dt); if (e.age > e.life) { e.state = 'out'; eatCrop(nearestCrop(p.x, p.z)); if (e.kind === 'ceo') eatCrop(nearestCrop(p.x, p.z)); streak = 0; } }
+      else { p.y -= e.depth / 0.25 * dt; if (p.y < -e.depth) gone = true; }
+      if (e.g.segs) e.g.segs.forEach((s, j) => { s.position.x = Math.sin(time * 9 + j * 0.9 + e.age) * 0.07 * j; });
+      e.g.rotation.z = Math.sin(time * 6 + e.hole.x) * 0.08;
+    } else if (e.kind === 'snail' || e.kind === 'beetle') {
+      if (!e.target.alive) e.target = nearestCrop(p.x, p.z);
+      if (!e.target) gone = true; else {
+        let dx = e.target.x - p.x, dz = e.target.z - p.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+        const zig = e.kind === 'beetle' ? Math.sin(time * 7 + e.ph) * 1.1 : 0, vx = dx - dz * zig, vz = dz + dx * zig, vl = Math.hypot(vx, vz);
+        p.x += vx / vl * e.speed * dt; p.z += vz / vl * e.speed * dt; e.g.rotation.y = Math.atan2(-vx, -vz);
+        if (e.kind === 'snail' && e.hp === 1) e.g.rotation.z = Math.sin(time * 25) * 0.15;
+        if (d < 0.8) { eatCrop(e.target); streak = 0; e.state = 'dead'; e.dt = 0.2; }
+      }
+    } else if (e.kind === 'slug') {
+      p.x += e.dir * 7.5 * dt; p.y = 0.05 + Math.abs(Math.sin(time * 5)) * 0.12; if (Math.abs(p.x) > FW / 2 + 3) gone = true;
+    } else if (e.kind === 'bird') {
+      const flap = Math.sin(time * 30) * 0.9;
+      if (e.age < 0.8) { const k = e.age / 0.8; p.lerpVectors(e.from, e.home, k); p.y += Math.sin(k * Math.PI) * 2; e.g.wings.forEach((w, j) => { w.rotation.z = flap * (j ? 1 : -1); }); }
+      else if (e.age < e.life) {
+        e.hopT -= dt; if (e.hopT <= 0) { e.hopT = rnd(0.6, 1.4); e.home.x = clamp(e.home.x + rnd(-1.2, 1.2), -FW / 2 + 1, FW / 2 - 1); e.home.z = clamp(e.home.z + rnd(-1, 1), -FD / 2 + 1, FD / 2 - 1); e.hop = 0.25; e.g.rotation.y = rnd(-0.8, 0.8); }
+        if (e.hop > 0) { e.hop -= dt; p.y = 0.05 + Math.sin((0.25 - e.hop) / 0.25 * Math.PI) * 0.5; } else p.y = 0.05;
+        p.x += (e.home.x - p.x) * Math.min(1, dt * 8); p.z += (e.home.z - p.z) * Math.min(1, dt * 8); e.g.wings.forEach(w => { w.rotation.z = 0; }); e.g.rotation.x = Math.sin(time * 8) > 0.7 ? 0.4 : 0;
+      } else { e.state = 'out'; p.y += 14 * dt; p.x += 6 * dt; p.z -= 8 * dt; e.g.wings.forEach((w, j) => { w.rotation.z = flap * (j ? 1 : -1); }); if (p.y > 16) gone = true; }
+    } else if (e.kind === 'cow') {
+      e.cool -= dt; e.spin = Math.max(0, e.spin - dt * 1.4); p.x += e.dir * 2.3 * dt; p.y = 0.05 + Math.sin(time * 3) * 0.04;
+      e.g.rotation.y = (e.dir > 0 ? 0 : Math.PI) + e.spin * Math.PI * 2; e.g.rotation.z = Math.sin(time * 2.2) * 0.05;
+      if (Math.abs(p.x) > FW / 2 + 5) gone = true;
+    }
+    if (gone) { if (e.hole) e.hole.busy = false; scene.remove(e.g); ents.splice(i, 1); }
+  }
+  $('bar').style.width = Math.max(0, tLeft / T * 100) + '%';
+  if (cropsLeft <= 0) finish(true); else if (tLeft <= 0) finish(false);
+}
+
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
+  if (playing) update(dt);
+  document.body.classList.toggle('swatting', playing && swatOn);
+  // things that always move
+  for (const c of crops) { if (c.dying > 0) { c.dying -= dt; c.g.scale.setScalar(Math.max(0.001, c.s * c.dying / 0.4)); c.g.rotation.y += dt * 12; } else if (c.alive) c.g.rotation.z = Math.sin(time * 2 + c.x) * 0.04; }
+  for (let i = dust.length - 1; i >= 0; i--) { const d = dust[i]; d.t += dt; d.vy -= 9 * dt; d.m.position.x += d.vx * dt; d.m.position.y += d.vy * dt; d.m.position.z += d.vz * dt; d.m.material.opacity = 1 - d.t / 0.5; if (d.t > 0.5) { scene.remove(d.m); d.m.material.dispose(); dust.splice(i, 1); } }
+  for (const c of clouds) { c.position.x += dt * 1.2; if (c.position.x > 100) c.position.x = -100; }
+  if (farmer) { farmer.jump = Math.max(0, (farmer.jump || 0) - dt); farmer.position.y = Math.sin(farmer.jump / 0.35 * Math.PI) * 0.8; farmer.arm.rotation.z = Math.sin(time * (farmer.jump > 0 ? 25 : 2)) * (farmer.jump > 0 ? 0.5 : 0.08); farmer.rotation.z = Math.sin(time * 1.3) * 0.03; }
+  if (weapon && weapon.visible) { wT += dt; const k = Math.min(1, wT / 0.06); weapon.position.set(wPos.x, wPos.y + 3.2 * (1 - k) + 0.05, wPos.z); weapon.rotation.set(-0.9 * (1 - k), 0.4, 0.2 * (1 - k)); if (wT > 0.28) weapon.visible = false; }
+  renderer.render(scene, camera);
+}
+
+window.claude?.hot?.snapshot?.(() => ({ farmer: farmerType }));
+function boot(d) { build(d && d.farmer === 'city' ? 'city' : 'village'); hud(); requestAnimationFrame(loop); }
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nachtaufzug</title>
+<meta name="claude:search" content="Ein Gruselspiel auf Deutsch in 3D: Du stehst nachts im rostigen Aufzug eines alten Hauses und fährst Etage für Etage zum Dach. Auf jeder Etage geht die Tür von selbst auf; fest geplant kommen Menschen, Nachzügler, Rennende oder niemand – und Infizierte, die schleichen, kriechen, gegen die Tür rennen oder wie Menschen aussehen, bis sich im Näherkommen ihr Gesicht verzieht. Mit Leertaste, Enter oder Knopf schließt du die Tür nur einmal, dann geht es weiter; am Ende steht, wie viele du verpasst hast. Figuren aus alten Gemälden, fotografierte Wände, düstere Musik, echte Geräusche. Mit Three.js.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Special Elite',ui-monospace,Menlo,monospace;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0}
+canvas{display:block}
+.hud{position:fixed;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.stats{display:flex;gap:8px;flex-wrap:wrap;flex:1}
+.pill{background:rgba(0,0,0,.62);border:1px solid rgba(190,170,140,.28);border-radius:6px;padding:6px 12px;color:#b9b2a4}
+.pill b{font-size:26px;line-height:1.05;display:block;white-space:nowrap}
+.pill span{font-size:14px;opacity:.9;display:block;white-space:nowrap}
+#where{font-size:20px;line-height:1.36}#hearts i{font-style:normal;color:#e0323c}#hearts i.off{color:rgba(255,255,255,.25)}
+.btns{display:flex;gap:8px;pointer-events:auto;flex:none}
+button{font:600 18px 'Special Elite',ui-monospace,Menlo,monospace;color:#e8d9c0;background:#6e1212;border:0;border-radius:6px;min-height:44px;min-width:44px;padding:0 18px;cursor:pointer;box-shadow:0 4px 0 #2a0505}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #2a0505}
+button:focus-visible{outline:2px solid #e8d9c0;outline-offset:3px}
+button.light{background:rgba(150,140,122,.7);color:#0c0a0e;box-shadow:0 4px 0 rgba(0,0,0,.5)}
+.btns button{padding:0;width:48px;height:48px;display:grid;place-items:center}
+button svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+#snd.off .wave,#snd:not(.off) .mute{display:none}
+#ctl{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:12px;padding:0 10px;pointer-events:none}
+#ctl button{pointer-events:auto;font-size:24px;min-height:66px;padding:0 26px;white-space:nowrap}
+#shut{background:#a01818;color:#f2e6d0;box-shadow:0 4px 0 #3a0606}
+#shut:disabled{background:#3a3832;color:#8f887a;box-shadow:0 4px 0 #14130f;cursor:default}
+#again{background:#3a3832;color:#d9cfb8;box-shadow:0 4px 0 #14130f;font-size:18px;min-height:48px;margin:12px 10px 0 0}
+#scare{filter:contrast(1.3) brightness(1.2);position:fixed;left:50%;top:50%;width:min(120vw,120vh);height:min(120vw,120vh);transform:translate(-50%,-50%);pointer-events:none;animation:scare .75s ease-out forwards}
+@keyframes scare{0%{transform:translate(-50%,-50%) scale(.35);opacity:1}25%{transform:translate(-52%,-49%) scale(1.15)}40%{transform:translate(-48%,-51%) scale(1.2)}80%{opacity:1}100%{transform:translate(-50%,-50%) scale(1.45);opacity:0}}
+#flash{position:fixed;inset:0;background:radial-gradient(circle,rgba(120,0,0,.55),rgba(40,0,0,.95));opacity:0;pointer-events:none;transition:opacity .6s}
+#flash.on{opacity:1;transition:none}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));background:rgba(0,0,0,.93);overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+#menu .card{margin:auto}
+#menu.win{padding-bottom:calc(18px + env(safe-area-inset-bottom));background:none}
+#menu.win .card{margin:auto auto 0}
+.acts{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));margin:0 -10px;padding:2px 10px calc(14px + env(safe-area-inset-bottom));background:rgba(8,6,9,.97);box-shadow:0 -12px 12px rgba(8,6,9,.97)}
+.card{max-width:580px;text-align:center;background:rgba(8,6,9,.92);border:1px solid #3a1414;border-radius:8px;padding:22px 22px 26px;color:#b9b2a4}
+#credit{font-size:14px!important;opacity:.6;margin-top:14px!important}
+h1{font-size:42px;line-height:1.05;margin:0 0 12px;color:#c9bfa6;letter-spacing:.08em;text-shadow:0 0 18px #7a0d0d}
+.card p{font-size:17px;line-height:1.45;margin:0 0 6px;white-space:pre-line}
+#go{font-size:24px;padding:0 32px;min-height:60px;margin-top:12px}
+#banner{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%) scale(.4);font-size:clamp(24px,7vw,56px);font-weight:700;color:#e8d9a8;text-shadow:0 4px 0 #4a0d0d,0 0 24px rgba(0,0,0,.7);opacity:0;pointer-events:none;text-align:center;width:94vw;transition:transform .4s cubic-bezier(.3,1.6,.5,1),opacity .3s}
+#banner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#hint{position:fixed;left:12px;right:12px;bottom:96px;text-align:center;font-size:20px;font-weight:600;text-shadow:0 2px 0 rgba(0,0,0,.6),0 0 12px rgba(0,0,0,.6);pointer-events:none}
+.pop{position:fixed;font-size:30px;font-weight:700;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.55);pointer-events:none;white-space:nowrap;animation:up 1s ease-out forwards}
+.pop{font-size:22px}.pop.gold{color:#ffc04a;font-size:30px}
+@keyframes up{from{transform:translate(-50%,-50%) scale(.6);opacity:1}to{transform:translate(-50%,-170%) scale(1.15);opacity:0}}
+#err{position:fixed;inset:0;display:grid;place-items:center;font-size:20px;padding:20px;text-align:center}
+@media (max-width:600px){.pill b,#where{font-size:19px}.pill span{font-size:14px}.pill{padding:5px 10px}.btns button{width:44px;height:44px}.btns{gap:5px}h1{font-size:32px}#ctl button{font-size:19px;min-height:60px;padding:0 16px}#hint{font-size:17px}.card p{font-size:15px}}
+@media (max-width:600px){.pill:first-child span{max-width:5.8em;white-space:normal;line-height:1.15}}
+@media (max-aspect-ratio:4/5){#hint{bottom:auto;top:calc(150px + env(safe-area-inset-top))}}
+@media (max-height:500px){h1{font-size:28px;margin-bottom:6px}.card{padding:12px 18px 14px;max-width:760px}.card p{font-size:14px}#go{min-height:52px;margin-top:6px}#again{margin-top:6px}}
+@media (prefers-reduced-motion:reduce){.pop{animation-duration:.01s}#banner{transition:none}#scare{animation:none}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<div class="hud">
+  <div class="stats">
+    <div class="pill"><b id="saved">0</b><span>Menschen im Aufzug</span></div>
+    <div class="pill"><b id="hearts"></b><span>Leben</span></div>
+    <div class="pill"><b id="where">Eingangshalle</b><span id="lvl">Level 1</span></div>
+  </div>
+  <div class="btns">
+    <button class="light" id="fs" aria-label="Vollbild umschalten" title="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="light" id="snd" aria-label="Ton an oder aus" title="Ton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/><path class="mute" d="M17 9l5 6M22 9l-5 6"/></svg></button>
+    <button class="light" id="pause" aria-label="Pause" title="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="3.6"/></svg></button>
+  </div>
+</div>
+<div id="ctl"><button id="shut" disabled>Tür zu ▲</button></div>
+<div id="hint" hidden></div>
+<canvas id="scare" width="512" height="512" hidden></canvas>
+<div id="flash"></div>
+<div id="banner"></div>
+
+<div id="menu">
+  <div class="card">
+    <h1 id="mtitle">Nachtaufzug</h1>
+    <p id="mtext">Nachts im alten Haus. Der Aufzug fährt Etage für Etage nach oben zum Dach. Auf jeder Etage geht die Tür von selbst auf.
+
+Lass alle Menschen herein. Aber nicht alles, was kommt, ist noch ein Mensch: Manche sehen zuerst ganz normal aus und verwandeln sich erst mitten im Gang oder kurz vor der Tür. Sie gehen und rennen genau wie Menschen, und kein Geräusch verrät sie – nur ihr Bild. Manchmal rennt etwas los, sobald die Tür aufgeht. Schließ die Tür, bevor so etwas an der Schwelle ist.
+
+Du kannst die Tür auf jeder Etage nur einmal schließen – dann fährt der Aufzug sofort weiter, und wer noch im Gang ist, bleibt zurück. Die Menschen sind immer zuerst an der Tür: Wer genau hinsieht und nicht zu früh schließt, rettet alle. Ist der Gang fünf Sekunden lang still und leer, kommt niemand mehr.
+
+Leertaste, Enter oder der rote Knopf: Tür zu</p>
+    <div class="acts"><button id="again" hidden>Nochmal</button>
+    <button id="go">Einsteigen</button></div>
+    <p id="credit">Figuren und Bilder aus gemeinfreien Gemälden: Velázquez, Manet, Whistler, Sargent, Blake, Simberg, Kunisada, Goya, Bosch, Caravaggio, Munch (Art Institute of Chicago, The Met, Wikimedia Commons). Wände und Böden: Poly Haven (CC0). Tür, Schläge, Schritte, Schreie und Klingel: Aufnahmen von freesound.org (CC0) von kyles, noemicp, w_ortiz, HenryHardhat, XfiXy8, maxmaxmaxmaxmaxmaxmax, SoftDistortionFX, LewisEmmott5, qubodup, ecfike, lolamadeus, tonsil5, MalikArsYasakani, Talitha5, Bertsz, Kreastricon62 u. a.</p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="snd/fx.js"></script>
+<script>
+{
+if (!window.THREE) {
+  document.body.insertAdjacentHTML('beforeend', '<div id="err">Das Spiel konnte nicht geladen werden. Bitte lade die Seite neu.</div>');
+} else {
+const $ = id => document.getElementById(id);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+const touch = matchMedia('(pointer: coarse)').matches;
+renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 2));
+$('stage').appendChild(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.1, 120);
+camera.rotation.order = 'YXZ';
+// a dim, foggy house: only the cabin is warm and bright
+const FOG = new THREE.FogExp2(0x0b0d18, 0.085), fogCol = new THREE.Color(0x0b0d18); scene.fog = FOG; scene.background = new THREE.Color(0x0b0d18);
+scene.add(new THREE.HemisphereLight(0xc4ccff, 0x3a3044, 0.4));
+{ const sun = new THREE.DirectionalLight(0xffffff, 0.22); sun.position.set(1.5, 5, 7); scene.add(sun); }
+const cabLamp = new THREE.PointLight(0xd6cf9a, 0.6, 10); cabLamp.position.set(0, 2.8, 2.6); scene.add(cabLamp);
+
+// ---------- helpers ----------
+let rand = Math.random; // while a level is built this is a fixed sequence, so every level is the same each time
+function seeded(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const clamp = THREE.MathUtils.clamp, TAU = Math.PI * 2, rnd = (a, b) => a + rand() * (b - a), pick = a => a[rand() * a.length | 0];
+const P = (x, y, z) => new THREE.Vector3(x, y, z);
+const portrait = () => innerWidth / innerHeight < 0.8;
+const mats = new Map();
+const M = (c, o) => { const key = o ? c + JSON.stringify(o) : c; let m = mats.get(key); if (!m) { m = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.7 }, o)); mats.set(key, m); } return m; };
+const put = (p, geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, typeof m === 'number' ? M(m) : m); o.position.set(x, y, z); p.add(o); return o; };
+const grp = (p, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); if (p) p.add(g); return g; };
+const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), C = (a, b, h, s = 16) => new THREE.CylinderGeometry(a, b, h, s), S = (r, w = 16, h = 12) => new THREE.SphereGeometry(r, w, h), K = (r, h, s = 4) => new THREE.ConeGeometry(r, h, s);
+const dispose = o => o.traverse(c => { if (c.geometry && !c.geometry.userData.shared) c.geometry.dispose(); if (c.material && c.material.isShaderMaterial) c.material.dispose(); });
+const signs = new Map();
+function sign(text, bg, fg) { // a flat name plate
+  const key = text + bg; if (signs.has(key)) return signs.get(key);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = bg; x.fillRect(0, 0, 512, 128); x.strokeStyle = fg; x.lineWidth = 8; x.strokeRect(6, 6, 500, 116);
+  x.font = '900 72px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = fg; x.fillText(text, 256, 68, 470);
+  const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }); signs.set(key, m); return m;
+}
+
+// ---------- the building: dim, mysterious corridors ----------
+const LEN = 19, HF = 4.4, RAINBOW = [0xe53935, 0xff8a1e, 0xffd23f, 0x3fae5a, 0x26c6da, 0x7e57c2, 0xf06292];
+const THEMES = [ // wt/ft: photographs of an old wall and floor, tinted; panel: dark wood up to the hip
+  { n: 'Alte Halle', k: 'E', wt: 't_plaster', tint: 0xd9c9b6, ft: 't_planks', ftint: 0xc0b09c, panel: 1, carpet: 0x7a1c26, fog: 0x140d0b, light: 0xffb060, props: 'hall' },
+  { n: 'Kerzengang', k: '1', wt: 't_paint', tint: 0xb8a0a8, ft: 't_wood', ftint: 0xb4a4a4, panel: 1, carpet: 0x562a60, fog: 0x0f0a18, light: 0xff9a3c, props: 'candles' },
+  { n: 'Flüster-Bibliothek', k: '2', wt: 't_paper', tint: 0xb4c4a8, ft: 't_planks', ftint: 0xa8a890, panel: 1, carpet: 0x1f5236, fog: 0x08120d, light: 0x9dffb0, props: 'books' },
+  { n: 'Nebelkeller', k: '3', wt: 't_brick', tint: 0xa8b4c0, ft: 't_slab', ftint: 0xc8d0d8, carpet: 0x2c4450, fog: 0x0c1418, light: 0x8fd0ff, props: 'cellar' },
+  { n: 'Kristallgang', k: '4', wt: 't_worn', tint: 0xa0acd8, ft: 't_mosaic', ftint: 0x9aa4c8, carpet: 0x352a6c, fog: 0x080a1c, light: 0x6ff0ff, props: 'crystal' },
+  { n: 'Sternensaal', k: '5', wt: 't_stone', tint: 0x8a94c4, ft: 't_mosaic', ftint: 0x8088b8, carpet: 0x28347a, fog: 0x05071a, light: 0xcfd8ff, props: 'stars' }
+];
+const ALC = [{ s: -1, z: -6 }, { s: 1, z: -9.5 }, { s: -1, z: -13 }, { s: 1, z: -16.5 }]; // dark alcoves in the walls, where villains lurk
+const PROPS = [[1, -3.4], [-1, -3.4], [1, -6], [-1, -9.5], [1, -13], [-1, -16.5]];
+const glows = new Map(), glow = (c, op) => { const key = c + '/' + op; let m = glows.get(key); if (!m) { m = new THREE.MeshBasicMaterial({ color: c, fog: false, transparent: op !== undefined, opacity: op ?? 1 }); glows.set(key, m); } return m; }; // things that shine through the fog
+const DARK = M(0x0b0b12);
+// photographs of old walls and floors (Poly Haven, CC0), shipped beside the page as img/t_*.jpg. A surface stays plain and dark until its picture has loaded
+function load(file, done) { if (typeof Image === 'undefined') return; const im = new Image(); im.onload = () => done(im); im.src = 'img/' + file; }
+const texs = new Map(), tmats = new Map();
+function TM(name, tint = 0xffffff) {
+  const key = name + tint; let m = tmats.get(key); if (m) return m;
+  m = new THREE.MeshStandardMaterial({ color: new THREE.Color(tint).multiplyScalar(0.4), roughness: 0.93 }); tmats.set(key, m);
+  let t = texs.get(name);
+  if (!t) { t = { tex: new THREE.Texture(), ready: false, wait: [] }; t.tex.wrapS = t.tex.wrapT = THREE.RepeatWrapping; texs.set(name, t); load(name + '.jpg', im => { t.tex.image = im; t.tex.needsUpdate = true; t.ready = true; for (const f of t.wait) f(); }); }
+  const on = () => { m.map = t.tex; m.color.set(tint); m.needsUpdate = true; }; if (t.ready) on(); else t.wait.push(on);
+  return m;
+}
+function TB(w, h, d, t = 2.2) { // a box whose picture repeats every t metres instead of being stretched over it
+  const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, dim = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let i = 0; i < 24; i++) uv.setXY(i, uv.getX(i) * dim[i >> 2][0] / t, uv.getY(i) * dim[i >> 2][1] / t);
+  return g;
+}
+// cloth with brush strokes, for the carpets
+const CLOTH = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), R = seeded(77); x.fillStyle = '#e2e2e2'; x.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 260; i++) { x.strokeStyle = 'rgba(' + (R() < 0.55 ? '0,0,0,' : '255,255,255,') + (0.04 + R() * 0.1) + ')'; x.lineWidth = 1 + R() * 5; const sx = R() * 128, sy = R() * 128; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + (R() - 0.5) * 14, sy + 20 + R() * 50); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 2); return t;
+})();
+const cloths = new Map(), cloth = c => { let m = cloths.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, map: CLOTH, roughness: 1 }); cloths.set(c, m); } return m; };
+// old paintings (public domain), shipped beside the page as img/*.jpg
+const pics = new Map(), PICS = [['soup', 1.69], ['faces', 1.31], ['skull', 1.14], ['hag', 0.89], ['sabbath', 3.16], ['soup', 1.69]];
+function pic(name) {
+  let m = pics.get(name);
+  if (!m) { const tex = new THREE.Texture(); m = new THREE.MeshBasicMaterial({ map: tex, color: 0x8a8a8a }); pics.set(name, m);
+    if (typeof Image !== 'undefined') { const im = new Image(); im.onload = () => { tex.image = im; tex.needsUpdate = true; }; im.src = 'img/' + name + '.jpg'; } }
+  return m;
+}
+function painting(parent, name, aspect, maxW, maxH, x, y, z, ry) { // a framed painting
+  const h = Math.min(maxH, maxW / aspect), w = h * aspect, g = grp(parent, x, y, z); g.rotation.y = ry;
+  put(g, B(w + 0.16, h + 0.16, 0.05), 0x3a2c14, 0, 0, 0); put(g, new THREE.PlaneGeometry(w, h), pic(name), 0, 0, 0.03); return g;
+}
+const rig = grp(scene), hall = [-3.5, -9.5, -15.5].map(z => { const l = new THREE.PointLight(0xffffff, 1, 11, 1.6); l.position.set(0, 2.5, z); rig.add(l); return l; });
+function prop(g, kind, s, z) { // something standing at the wall on side s
+  const x = s * 2.55, w = s * 2.96;
+  if (kind === 'hall') { // old portraits whose eyes glow, and a plant
+    put(g, B(0.08, 1.15, 0.9), 0x8a6a2a, w, 1.85, z); put(g, B(0.05, 0.95, 0.7), 0x1d1512, w - s * 0.03, 1.85, z);
+    for (const d of [-0.11, 0.11]) put(g, S(0.035, 8, 6), glow(0xffe27a), w - s * 0.07, 2.02, z + d);
+    put(g, C(0.26, 0.2, 0.5, 10), 0x5a3418, x, 0.25, z + 1.1); put(g, S(0.5, 10, 8), 0x1f5a33, x, 0.95, z + 1.1);
+  } else if (kind === 'candles') {
+    put(g, B(0.2, 0.06, 0.8), 0x2a2030, s * 2.88, 1.7, z);
+    for (const d of [-0.28, 0, 0.28]) { const h = 0.22 + Math.abs(d) * 0.3; put(g, C(0.045, 0.045, h, 8), 0xefe6cf, s * 2.86, 1.73 + h / 2, z + d); put(g, K(0.05, 0.15, 6), glow(0xffb347), s * 2.86, 1.82 + h, z + d); }
+    put(g, C(0.035, 0.06, 1.5, 8), 0x2a2030, x, 0.75, z + 1.2); put(g, K(0.06, 0.18, 6), glow(0xffb347), x, 1.62, z + 1.2);
+  } else if (kind === 'books') {
+    put(g, B(0.5, 2.4, 1.9), 0x2e1e12, x + s * 0.1, 1.2, z); for (let r = 0; r < 4; r++) for (let i = 0; i < 7; i++) put(g, B(0.3, 0.42, 0.2), pick([0x6b1f2a, 0x1f4a3a, 0x2a356b, 0x6b5a1f, 0x4a2a5a]), x - s * 0.12, 0.38 + r * 0.56, z - 0.72 + i * 0.24);
+    put(g, S(0.11, 10, 8), glow(0x9dffb0), x - s * 0.1, 2.52, z); put(g, B(0.34, 0.06, 0.46), 0x6b1f2a, s * 2.5, 2.45, z + 1.25).rotation.set(0.3, rnd(0, 3), 0.2); // a book that floats
+  } else if (kind === 'cellar') {
+    put(g, C(0.42, 0.42, 1.0, 12), 0x5a3a20, x, 0.5, z); for (const y of [0.25, 0.75]) put(g, new THREE.TorusGeometry(0.43, 0.03, 6, 16), 0x7d8794, x, y, z).rotation.x = Math.PI / 2;
+    put(g, B(0.7, 0.7, 0.7), 0x4a3a2a, x, 0.35, z + 1.1).rotation.y = 0.3; put(g, C(0.5, 0.5, 0.02, 14), M(0x1a2a33, { roughness: 0.1, metalness: 0.6 }), s * 1.9, 0.03, z - 1.2);
+  } else if (kind === 'crystal') {
+    put(g, S(0.45, 8, 6), 0x2a2a3a, x, 0.12, z).scale.y = 0.5;
+    for (const [d, h, r, c] of [[0, 1.3, 0.2, 0x6ff0ff], [-0.3, 0.9, 0.16, 0xff7af0], [0.3, 0.75, 0.14, 0xa98bff]]) put(g, K(r, h, 5), glow(c, 0.85), x, h / 2 + 0.1, z + d).rotation.x = d * 0.9;
+  } else { // the hall of stars: telescopes and hanging stars
+    put(g, C(0.03, 0.03, 1.2, 6), 0x8a6a2a, x, 0.6, z); put(g, C(0.09, 0.14, 1.1, 10), 0xb8923a, x, 1.4, z).rotation.z = s * 0.9;
+    put(g, new THREE.OctahedronGeometry(0.15), glow(0xfff2a8), s * 2.3, 2.55, z + 1.2);
+  }
+}
+function specks(n, y0, y1, color, size, fog) { // dust in the air, or stars on the ceiling
+  const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = rnd(-2.9, 2.9); a[i * 3 + 1] = rnd(y0, y1); a[i * 3 + 2] = rnd(-LEN, -0.8); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(a, 3));
+  return new THREE.Points(geo, new THREE.PointsMaterial({ color, size, transparent: true, opacity: fog ? 0.5 : 0.95, depthWrite: false, fog }));
+}
+function corridor(th, n) {
+  const g = grp(scene), wall = TM(th.wt, th.tint), floor = TM(th.ft, th.ftint), ceil = TM('t_worn', 0x5e5a56), wood = TM('t_planks', 0x8a7460), mid = -LEN / 2 - 0.1, u = g.userData;
+  put(g, TB(6.6, 0.5, LEN), floor, 0, -0.25, mid); put(g, B(2.3, 0.03, LEN - 0.6), cloth(th.carpet), 0, 0.012, mid); put(g, TB(6.6, 0.5, LEN), ceil, 0, 3.45, mid);
+  for (const s of [-1, 1]) {
+    const gaps = ALC.filter(a => a.s === s).map(a => a.z); let z0 = -0.1;
+    for (const gz of [...gaps, null]) {
+      const z1 = gz === null ? -LEN - 0.1 : gz + 0.95, len = z0 - z1, zm = (z0 + z1) / 2; put(g, TB(0.3, 3.2, len), wall, s * 3.15, 1.6, zm);
+      if (th.panel) { put(g, TB(0.36, 0.95, len, 1.4), wood, s * 3.15, 0.475, zm); put(g, B(0.42, 0.06, len), 0x2a1c12, s * 3.15, 0.97, zm); }
+      if (gz !== null) z0 = gz - 0.95;
+    }
+    for (const gz of gaps) { // an alcove: a dark niche behind a round arch, with a slit of light at the back
+      put(g, TB(0.3, 0.7, 1.9), wall, s * 3.15, 2.85, gz); for (const d of [-0.95, 0.95]) put(g, C(0.13, 0.15, 2.5, 12), wood, s * 3.05, 1.25, gz + d);
+      put(g, new THREE.TorusGeometry(0.95, 0.11, 8, 18, Math.PI), wood, s * 3.03, 1.6, gz).rotation.y = Math.PI / 2;
+      put(g, TB(1.8, 0.5, 2.1), floor, s * 4.1, -0.25, gz); put(g, B(1.8, 0.4, 2.1), DARK, s * 4.1, 2.9, gz);
+      for (const d of [-1.05, 1.05]) put(g, B(1.8, 3.2, 0.2), DARK, s * 4.1, 1.6, gz + d); put(g, B(0.2, 3.2, 2.3), DARK, s * 5.05, 1.6, gz);
+      put(g, B(0.04, 1.0, 0.16), glow(th.light, 0.8), s * 4.93, 1.7, gz);
+    }
+  }
+  // at the far end a round window glows through the fog
+  put(g, TB(6.6, 3.2, 0.3), wall, 0, 1.6, -LEN - 0.25); put(g, new THREE.CircleGeometry(1.05, 28), glow(th.light, 0.5), 0, 1.55, -LEN - 0.09); put(g, new THREE.TorusGeometry(1.1, 0.09, 8, 28), 0x15151d, 0, 1.55, -LEN - 0.08);
+  put(g, new THREE.PlaneGeometry(2.5, 0.62), sign(th.k + ' · ' + th.n, '#14121c', '#ffd98a'), 0, 2.86, -2.3);
+  u.bulbs = [-3.5, -9.5, -15.5].map(z => { put(g, C(0.015, 0.015, 0.45, 5), 0x15151d, 0, 2.98, z); put(g, K(0.3, 0.26, 12), 0x23232e, 0, 2.7, z); return put(g, S(0.1, 10, 8), glow(th.light), 0, 2.55, z); });
+  u.dust = specks(110, 0.2, 3, th.light, 0.05, true); g.add(u.dust); if (th.props === 'stars') g.add(specks(160, 3.12, 3.18, 0xffffff, 0.09, false));
+  for (const [s, z] of PROPS) prop(g, th.props, s, z);
+  // a painting on an easel, turned towards the elevator
+  for (const d of [-0.4, 0.4]) put(g, C(0.025, 0.025, 1.9, 5), 0x15151d, -2.35 + d * 0.9, 0.95, -4.75 - Math.abs(d) * 0.3).rotation.z = d * 0.18;
+  painting(g, PICS[n % 5][0], PICS[n % 5][1], 1.5, 0.85, -2.3, 1.5, -4.7, 0.3);
+  return g;
+}
+
+// the elevator cabin: old, dirty and badly lit. We stand inside and look out through the door at z = 0
+const cabin = grp(scene), crowd = grp(cabin);
+const HAND = (() => { // a dark hand print that has run down the wall
+  const c = document.createElement('canvas'); c.width = 128; c.height = 192; const x = c.getContext('2d');
+  x.fillStyle = 'rgba(120,10,10,.85)'; x.beginPath(); x.ellipse(64, 70, 22, 26, 0, 0, TAU); x.fill();
+  for (let i = 0; i < 5; i++) { x.beginPath(); x.ellipse(32 + i * 16, 30 - Math.sin(i * 0.8) * 14, 6, 19, (i - 2) * 0.16, 0, TAU); x.fill(); }
+  x.fillStyle = 'rgba(120,10,10,.5)'; x.fillRect(52, 86, 7, 100); x.fillRect(72, 86, 4, 70);
+  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, color: 0x8a8a8a, depthWrite: false });
+})();
+const GLASS = new THREE.MeshStandardMaterial({ color: 0x9fb09a, transparent: true, opacity: 0.24, roughness: 0.3, depthWrite: false }), STEEL = M(0x5f6468, { metalness: 0.5, roughness: 0.6 }), RUST = M(0x5a3a26, { metalness: 0.3, roughness: 0.8 });
+const cabBulb = new THREE.MeshBasicMaterial({ color: 0xcfc49a }), cabRed = new THREE.MeshBasicMaterial({ color: 0xa01818 });
+let dispCtx = null, dispTex = null; const doorL = grp(cabin), doorR = grp(cabin);
+{
+  const metal = TM('t_rust', 0x5c6154);
+  put(cabin, TB(4.6, 0.2, 8.6), TM('t_planks', 0x6e665c), 0, -0.1, 4.1);
+  put(cabin, TB(4.6, 0.2, 8.6), TM('t_rust', 0x54584c), 0, 3.3, 4.1); put(cabin, B(1.3, 0.05, 0.2), cabBulb, 0, 3.18, 3.0); put(cabin, B(1.5, 0.04, 0.34), 0x1d1d1d, 0, 3.2, 3.0);
+  for (const s of [-1, 1]) { put(cabin, TB(0.2, 3.4, 8.6), metal, s * 2.3, 1.6, 4.1); put(cabin, C(0.045, 0.045, 7.4, 8), RUST, s * 2.12, 1.05, 4.3).rotation.x = Math.PI / 2; put(cabin, TB(1.0, 3.2, 0.2), metal, s * 1.7, 1.6, 0.1); put(cabin, B(0.1, 2.7, 0.24), 0x3d3524, s * 1.25, 1.35, 0.1); }
+  put(cabin, TB(4.6, 3.4, 0.2), metal, 0, 1.6, 8.3); put(cabin, TB(4.6, 0.62, 0.2), metal, 0, 2.91, 0.1);
+  put(cabin, new THREE.PlaneGeometry(0.42, 0.63), HAND, 2.19, 1.45, 3.4).rotation.y = -Math.PI / 2; put(cabin, new THREE.PlaneGeometry(0.42, 0.63), HAND, 1.5, 1.3, 8.19).rotation.y = Math.PI; put(cabin, B(2.6, 0.1, 0.24), 0x3d3524, 0, 2.65, 0.1);
+  put(cabin, B(0.42, 0.9, 0.06), 0x15161b, 1.72, 1.4, 0.23); for (let i = 0; i < 6; i++) put(cabin, S(0.04, 8, 6), i === 5 ? cabRed : new THREE.MeshBasicMaterial({ color: i % 3 ? 0x6b5a2a : 0x2a2418 }), 1.64 + (i % 2) * 0.16, 1.68 - (i >> 1) * 0.2, 0.26);
+  // a portrait beside the door, a large painting on the back wall, and words somebody scratched into the wall
+  painting(cabin, 'hag', 0.89, 0.7, 0.8, -1.7, 1.72, 0.215, 0); painting(cabin, 'sabbath', 3.16, 3.5, 1.1, 0, 2.45, 8.19, Math.PI);
+  { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); x.fillStyle = 'rgba(110,14,14,.9)'; x.font = '900 34px Arial, sans-serif'; x.textAlign = 'center';
+    x.save(); x.translate(128, 44); x.rotate(-0.06); x.fillText('NICHT', 0, 0); x.restore(); x.save(); x.translate(128, 96); x.rotate(0.05); x.fillText('ÖFFNEN', 0, 0); x.restore();
+    put(cabin, new THREE.PlaneGeometry(0.84, 0.42), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, color: 0x9a9a9a }), 1.7, 2.25, 0.205); }
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; dispCtx = c.getContext('2d'); dispTex = new THREE.CanvasTexture(c);
+  put(cabin, new THREE.PlaneGeometry(0.84, 0.42), new THREE.MeshBasicMaterial({ map: dispTex }), 0, 2.95, 0.205);
+  for (const [d, s] of [[doorL, -1], [doorR, 1]]) {
+    put(d, B(1.2, 2.6, 0.04), GLASS, 0, 1.3, 0); for (const y of [0.06, 2.54]) put(d, B(1.2, 0.12, 0.08), STEEL, 0, y, 0);
+    for (const x of [-0.56, 0.56]) put(d, B(0.08, 2.6, 0.08), STEEL, x, 1.3, 0); put(d, B(0.05, 0.5, 0.12), RUST, -s * 0.42, 1.25, 0.03);
+  }
+}
+function display(k) { dispCtx.fillStyle = '#10131c'; dispCtx.fillRect(0, 0, 256, 128); dispCtx.fillStyle = '#c23a1e'; dispCtx.font = '900 100px Arial, sans-serif'; dispCtx.textAlign = 'center'; dispCtx.textBaseline = 'middle'; dispCtx.fillText(k, 128, 70); dispTex.needsUpdate = true; }
+
+// ---------- people and the infected: whole figures cut out of old paintings, as flat pictures that come towards us ----------
+// img/people.webp is a sheet of 8 x 3 cells. Row 0: humans. Row 1: the same bodies with a deformed face (a maw, tentacles, another face). Row 2: creatures.
+// c: cell, w: how many cells wide, h: height of the cell in metres. The infected carry no sign but what they look like
+const CELL = 320 / 512, HALF = Math.PI / 2;
+const HUMANS = [1.9, 1.98, 1.92, 1.9, 2.04, 1.88, 1.9, 1.94].map((h, c) => ({ c, h }));
+const INF = HUMANS.slice(0, 7).map((F, i) => ({ c: 8 + i, h: F.h }));
+const CREATURES = [{ c: 16, h: 2.25 }, { c: 17, h: 2.35 }, { c: 18, h: 1.95 }, { c: 19, w: 2, h: 1.75 }]; // the last one comes on all fours
+const MONS = [CREATURES[0], INF[2], CREATURES[3], INF[0], CREATURES[1], INF[4], CREATURES[2], INF[1], INF[6], INF[3], INF[5]]; // every infected that comes is another one
+const GEO = { card: new THREE.PlaneGeometry(CELL, 1).translate(0, 0.5, 0), blob: new THREE.CircleGeometry(1, 20), eye: S(0.04, 8, 6), crack: new THREE.PlaneGeometry(1, 1) };
+for (const k in GEO) GEO[k].userData.shared = true;
+const EYES = glow(0xd8d2c4), SHADE = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false });
+const SHEET = { tex: new THREE.Texture(), ready: false, wait: [] }, cards = new Map(); SHEET.tex.generateMipmaps = false; SHEET.tex.minFilter = THREE.LinearFilter;
+load('people.webp', im => { SHEET.tex.image = im; SHEET.tex.needsUpdate = true; SHEET.ready = true; for (const f of SHEET.wait) f(); });
+function card(X) { // the picture of X. Nothing is drawn until the sheet has loaded
+  let m = cards.get(X.c); if (m) return m;
+  m = new THREE.MeshBasicMaterial({ color: 0xdcd4c8, alphaTest: 0.5, side: THREE.DoubleSide, visible: false }); cards.set(X.c, m);
+  const on = () => { const t = SHEET.tex.clone(); t.repeat.set((X.w || 1) / 8, 1 / 3); t.offset.set((X.c % 8) / 8, 1 - ((X.c >> 3) + 1) / 3); t.needsUpdate = true; m.map = t; m.visible = true; m.needsUpdate = true; };
+  if (SHEET.ready) on(); else SHEET.wait.push(on);
+  return m;
+}
+// Somebody who changes on the way is one picture that turns into another: the deformed cell spreads from the face outwards. m: 0 human, 1 changed
+const FACEAT = [[0.547, 0.118], [0.47, 0.066], [0.495, 0.11], [0.42, 0.125], [0.408, 0.125], [0.375, 0.092], [0.58, 0.094]]; // where the face is in the cell, from the top left
+const MORPH_V = 'varying vec2 vUv;\n#include <fog_pars_vertex>\nvoid main() { vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}';
+// How a face changes. Everything is made from the painted pictures themselves, nothing is drawn on top with clean lines:
+// style 0: the deformed picture from the sheet spreads from the face outwards. It swells and shrinks, and what hangs from it sways.
+// style 1: the painted face itself is wrung like a cloth, and sinks into a hole in its middle.
+// style 2: black, wet worms push out of the eyes and the mouth of the painted face, and tar runs down from them.
+// style 3: first the deformed picture as in 0, then the worms grow out of its mouth as well.
+// m: 0 human, 1 changed. t: seconds. sz: how large this face is. p: place relative to the face, in body heights
+const MORPH_F = `uniform sampler2D map; uniform vec2 a; uniform vec2 b; uniform vec2 face; uniform float m; uniform float t; uniform float style; uniform float sz; varying vec2 vUv;
+#include <fog_pars_fragment>
+float h21(vec2 x) { return fract(sin(dot(x, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 x) { vec2 i = floor(x); vec2 f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+// one worm that hangs out of o: L long, w0 thick, side: where it leans to. It is round, wet and ringed, and it throws a shadow on what is behind it
+vec4 worm(vec4 c, vec2 p, vec2 o, float side, float L, float w0, float ph) {
+  float s = o.y - p.y; if (L < 0.004 || s < -w0 || s > L + w0) return c;
+  float u = clamp(s / L, 0.0, 1.0);
+  float cx = o.x + side * 0.05 * sin(u * 2.2) * min(1.0, L * 6.0) + (0.008 + 0.03 * u) * sin(s * 21.0 + t * 2.3 + ph) * u + 0.005 * sin(s * 57.0 - t * 3.1 + ph * 2.0) * u;
+  float cap = s > L ? sqrt(max(0.0, 1.0 - (s - L) * (s - L) / (w0 * w0))) : (s < 0.0 ? sqrt(max(0.0, 1.0 - s * s / (w0 * w0))) : 1.0);
+  float wd = w0 * (1.0 - 0.5 * u * u) * (1.0 + 0.06 * sin(s * 290.0 + ph * 3.0) + 0.1 * (vn(vec2(s * 60.0, ph)) - 0.5)) * cap; float dx = p.x - cx;
+  if (c.a > 0.5) c.rgb *= 1.0 - 0.55 * smoothstep(wd * 2.0, wd * 0.6, abs(dx - 0.006)); // its shadow
+  if (abs(dx) >= wd) return c;
+  float nx = dx / wd; float nz = sqrt(1.0 - nx * nx); float dif = max(0.0, -0.5 * nx + 0.75 * nz); float sp = pow(max(0.0, -0.32 * nx + 0.94 * nz), 34.0);
+  float g = vn(vec2(p.x * 700.0, s * 420.0 + ph));
+  vec3 col = vec3(0.022, 0.017, 0.014) + vec3(0.17, 0.115, 0.085) * dif * (0.55 + 0.45 * g) + vec3(0.4, 0.4, 0.37) * sp * (0.6 + 0.4 * vn(vec2(s * 90.0, ph * 7.0)));
+  col *= 0.88 + 0.12 * sin(s * 290.0 + ph * 3.0);
+  return vec4(mix(c.rgb, col, smoothstep(1.0, 0.8, abs(nx))), 1.0);
+}
+// tar where a worm comes out, and a thin run of it below
+vec4 tar(vec4 c, vec2 p, vec2 o, float R, float drip) {
+  float d = length((p - o) * vec2(1.0, 0.8)) + (vn(p * 330.0) - 0.5) * R * 0.7; c.rgb = mix(c.rgb, vec3(0.02, 0.015, 0.012), 0.96 * smoothstep(R, R * 0.45, d));
+  float s = o.y - p.y; float dx = abs(p.x - o.x - 0.004 * sin(s * 80.0 + o.x * 500.0)); float w = 0.0035 * (1.0 - s / max(drip, 0.001)) + 0.0008;
+  if (s > 0.0 && s < drip) c.rgb = mix(c.rgb, vec3(0.03, 0.02, 0.015), 0.85 * smoothstep(w, w * 0.4, dx));
+  return c;
+}
+vec4 worms(vec4 c, vec2 p, float k, float big) { // k: 0 nothing yet, 1 all of them at their full length. big: 0 without the thick one in the middle
+  if (k <= 0.0) return c;
+  vec2 e1 = vec2(0.018, 0.012); vec2 e2 = vec2(-0.018, 0.012); vec2 mo = vec2(0.0, -0.03); float st = min(1.0, k * 3.0);
+  if (c.a > 0.5) { c = tar(c, p, e1, 0.014 * st, 0.07 * k); c = tar(c, p, e2, 0.014 * st, 0.1 * k); c = tar(c, p, mo, 0.022 * st, 0.05 * k); }
+  c = worm(c, p, mo + vec2(0.008, 0.0), 0.6, 0.34 * smoothstep(0.25, 1.0, k), 0.01, 1.3);
+  c = worm(c, p, e2, -0.5, 0.26 * smoothstep(0.1, 0.9, k), 0.009, 4.1);
+  c = worm(c, p, e1, 0.55, 0.3 * smoothstep(0.2, 1.0, k), 0.01, 2.7);
+  c = worm(c, p, mo + vec2(-0.009, 0.0), -0.45, 0.4 * smoothstep(0.35, 1.0, k), 0.012, 5.9);
+  c = worm(c, p, mo, 0.12, 0.47 * big * smoothstep(0.0, 0.95, k), 0.019, 0.4); // the big one
+  return c;
+}
+void main() {
+  vec2 asp = vec2(0.625, 1.0); vec2 q = vUv - face; float d0 = length(q * asp); vec2 p = q * asp / sz; vec2 cell = vec2(0.125, 1.0 / 3.0); vec4 A = texture2D(map, vUv * cell + a); vec4 c = A; float on = step(0.0001, m);
+  if (style < 0.5 || style > 2.5) {
+    float mm = style < 0.5 ? m : min(1.0, m * 1.8); float w = 1.0 - smoothstep(0.0, 0.36, d0);
+    vec2 ub = clamp(vUv + (q * 0.11 * sin(t * 5.0) + vec2(sin(vUv.y * 60.0 + t * 7.0) * 0.014, cos(vUv.x * 50.0 + t * 6.0) * 0.006)) * w, 0.004, 0.996);
+    vec4 B = texture2D(map, ub * cell + b); float d = d0 + 0.02 * sin(vUv.y * 70.0 + vUv.x * 45.0); float r = 0.02 + mm * 0.3 + max(0.0, mm - 0.85) * 7.0;
+    c = mix(A, B, on * (1.0 - smoothstep(r - 0.07, r, d)));
+    if (style > 2.5) c = worms(c, p, on * 0.8 * smoothstep(0.4, 1.0, m), 0.0); // thin ones beside the mouth that is already there
+  } else {
+    float lum = dot(A.rgb, vec3(0.3, 0.59, 0.11)); float pale = 0.5 * smoothstep(0.2, 1.0, m);
+    if (style < 1.5) {
+      float r = length(p); float f = 1.0 - smoothstep(0.0, 0.085, r); float ang = (m * 5.2 + 0.35 * m * sin(t * 1.7)) * f * f; float ca = cos(ang); float sa = sin(ang);
+      vec2 pr = vec2(ca * p.x - sa * p.y, sa * p.x + ca * p.y) * (1.0 + 0.55 * m * f); // wrung, and drawn towards the middle
+      vec4 T = texture2D(map, clamp(face + pr * sz / asp, 0.004, 0.996) * cell + a); if (A.a > 0.5) c.rgb = T.a > 0.5 ? T.rgb : A.rgb * 0.35;
+      c.rgb = mix(c.rgb, vec3(lum) * 0.8, pale);
+      c.rgb *= 1.0 - m * f * (0.25 + 0.45 * vn(pr * 260.0 + 3.0)); // folds, and it darkens
+      c.rgb = mix(c.rgb, vec3(0.045, 0.008, 0.008), on * m * smoothstep(0.014 + 0.04 * m, 0.004, r + (vn(p * 300.0) - 0.5) * 0.012)); // the hole in the middle
+    } else {
+      c.rgb = mix(c.rgb, vec3(lum) * 0.8, pale); c = worms(c, p, m, 1.0);
+    }
+  }
+  if (c.a < 0.5) discard; gl_FragColor = vec4(c.rgb * vec3(0.863, 0.831, 0.784), 1.0);
+#include <fog_fragment>
+}`;
+const FACEW = [0.118, 0.106, 0.13, 0.118, 0.094, 0.1, 0.118]; // how wide each of these faces is in its cell
+const TIME = { value: 0 };
+function morph(A, Z, style) { // a picture of its own for one figure
+  const off = c => new THREE.Vector2((c % 8) / 8, 1 - ((c >> 3) + 1) / 3), f = FACEAT[A.c];
+  const m = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { a: { value: off(A.c) }, b: { value: off(Z.c) }, face: { value: new THREE.Vector2(f[0], 1 - f[1]) }, m: { value: 0 }, style: { value: style || 0 }, sz: { value: FACEW[A.c] / 0.11 } }]), vertexShader: MORPH_V, fragmentShader: MORPH_F, fog: true, side: THREE.DoubleSide, visible: false });
+  m.uniforms.map = { value: SHEET.tex }; m.uniforms.t = TIME; const on = () => { m.visible = true; }; if (SHEET.ready) on(); else SHEET.wait.push(on);
+  return m;
+}
+let faceN = 0, monN = 0, styleN = 0;
+function look(kind) { // what somebody looks like is decided when the level is made
+  if (kind === 'm') return { kind, mon: MONS[monN++ % MONS.length], scale: 1 };
+  if (kind === 'crawl') return { kind: 'm', mon: CREATURES[3], scale: 1 };
+  if (kind === 'h') return { kind, face: HUMANS[faceN++ % HUMANS.length], scale: rnd(0.97, 1.03) };
+  const i = faceN++ % INF.length, far = kind === 'mid' || kind === 'turn' || kind === 'dash', n = styleN++; // those who look like a human until they change. Each of them changes in another way;
+  return { kind, face: HUMANS[i], mon: INF[i], style: far ? [2, 3, 0][(n + 1) % 3] : n % 4, scale: 1 }; // one that changes far away does it in a way that can be seen from there, not with a wrung face
+}
+function person(o) { // kind: 'h' human, 'm' infected; 'grow', 'turn' and 'shift' infected who still look human
+  const g = grp(), u = g.userData, mon = o.kind === 'm', X = mon ? o.mon : o.face, h = X.h * o.scale, c = u.card = grp(g); // the card bobs and sways; the shadow stays on the floor
+  const sh = put(g, GEO.blob, SHADE, 0, 0.04, 0); sh.rotation.x = -HALF; sh.scale.set(0.34 * h * CELL * (X.w || 1), 0.09 * h, 1);
+  if (o.mon && !mon) u.mat = morph(o.face, o.mon, o.style); // the same body, and what its face really is
+  else if (mon && X.c >= 8 && X.c < 15) { u.mat = morph(HUMANS[X.c - 8], X, X.c % 2 ? 3 : 0); u.mat.uniforms.m.value = 1; } // one that has changed long ago: its face moves too
+  u.front = put(c, GEO.card, u.mat || card(X)); u.front.scale.set(h * (X.w || 1), h, 1);
+  return g;
+}
+
+// ---------- every level is written down before it starts ----------
+// times are seconds on the floor's own clock, which only runs while the door is open on that floor
+const GATE = -0.95, FAR = -17.5, VH = 3;
+const Hu = at => ({ k: 'h', at }), Ru = at => ({ k: 'h', at, run: 1 }), Hk = at => ({ k: 'h', at, nook: 1 }), Mo = (at, mode, o) => Object.assign({ k: 'm', at, mode }, o); // a human who walks, one who runs, one who steps out of the alcove; an infected
+const inside = at => at + 5.85, insideR = at => at + 3.29; // when a human who sets off at `at` has stepped in: walking, and running
+const TT = { walk: 5.52, lurk: 1.47, turn: 4.21, mid: 4.67, grow: 5.52, dash: 2.96, crawl: 11.82 }; // seconds an infected of each kind needs from appearing to the door
+const need = (mode, o) => mode === 'sprint' ? (o && o.wait != null ? o.wait : 0.9) + (GATE - (o && o.far || -16)) / 7.5 : TT[mode]; // a runner: wait: how long it stands first, far: where
+const At = (t, mode, o) => Mo(t - need(mode, o), mode, o); // an infected that is at the door at second t
+const Af = (last, g, mode, o) => At(inside(last) + g, mode, o); // ... g seconds after the human who set off at `last` has stepped in
+const Sh = (last, g, d = 0.12) => Mo(last + d, 'shift', { hold: g + 0.728 - d }); // walks beside the human who set off at `last` (d seconds behind), stands still close to the door while its picture changes, and is at the door g seconds after that human is in
+const gate = e => e.at + (e.run ? 2.955 : e.nook ? 2.373 : 5.517); // when a human is at the door
+const allIn = hs => { let t = -9; for (const a of hs.map(gate).sort((a, b) => a - b)) t = Math.max(a, t + 0.4); return t + 0.333; }; // when the last of them has stepped in: they go through the door one after the other
+const Aft = (hs, g, mode, o) => [...hs, At(allIn(hs) + g, mode, o)]; // these humans, and an infected that is at the door g seconds after the last of them is in
+// The rule of every floor: all humans can step in before the first infected is at the door, and nobody appears after more than three seconds of an empty corridor.
+const PAT = { // g: seconds between the last human stepping in and the infected reaching the door
+  none: () => [],
+  eyes: () => [{ k: 'e', at: 1.4 }, { k: 'e', at: 2.9 }], // nobody comes; only eyes in the fog
+  two: () => [Hu(0), Hu(0.6)],
+  three: () => [Hu(0), Hu(0.55), Hu(1.1)],
+  crowd: () => [Hu(0), Hu(0.5), Hu(1), Hu(1.5), Hu(2)],
+  late: () => [{ k: 'e', at: 1 }, Hu(2.6), Hu(3.3)], // they come a few seconds late
+  wave: () => [Hu(0), Hu(0.6), Hu(8.7)], // one more comes when the others are already in
+  panic: () => [Ru(0.6), Ru(1.1)], // they run at us. But they are human
+  creep: g => [Hu(0), Af(0, g + 0.6, 'walk')],
+  behind: g => [Hu(0), Hu(0.55), Hu(1.1), Af(1.1, g, 'walk')], // three humans and one of them right behind
+  ambush: g => [Hu(0), Hu(0.55), Hu(1.1), Af(1.1, g, 'lurk')], // it jumps out of an alcove behind them
+  lurk: g => [Hu(0), Af(0, g + 0.2, 'lurk')],
+  sprint: g => [Hu(0), Hu(0.6), Af(0.6, g, 'sprint')], // it starts to run when they are nearly in
+  alone: () => [Mo(1.4, 'sprint')],
+  charge: () => [Mo(0.5, 'sprint', { wait: 0.15, far: FAR })], // nothing but one that runs at us out of the dark
+  horde: () => [Mo(0.8, 'sprint'), Mo(1.5, 'sprint', { wait: 1.1 }), Mo(2.2, 'sprint', { wait: 0.8 })], // nothing but runners, one after the other
+  flee: g => [Ru(0.4), At(insideR(0.4) + g, 'sprint', { wait: 0.3 })], // a human runs for their life
+  stalker: g => [At(inside(1.1) + g, 'sprint', { wait: 5.2 + g, far: -12.5 }), Hu(0.5), Hu(1.1)], // it stands in the corridor and watches them pass. Then it runs
+  tail: g => [Hu(0), Hu(0.6), Hu(8.7), Af(8.7, g, 'sprint')], // a straggler, and a runner behind the straggler
+  guest: () => [Mo(0.4, 'grow')], // one alone who looks like a human, and changes as it comes
+  grow: g => [Hu(0), Hu(0.55), Af(0.55, g + 0.15, 'grow')], // the third of the group is not human any more when it arrives
+  pair: g => [Hu(0), Af(0, g + 0.3, 'grow'), Af(0, g + 1.2, 'grow')],
+  duo: g => [Hu(0), Sh(0, g)], // two side by side. Close to the door one of them stops, and its face opens
+  trio: g => [Hu(0), Hu(0.55), Sh(0.55, g)],
+  turn: g => [Hu(0), Af(0, g + 0.2, 'turn')], // looks human; half way, from one step to the next, it is something else, and runs
+  lone: () => [Mo(0.5, 'mid')], // one person alone. Half way down the corridor the face opens, and then it runs
+  half: g => [Hu(0), Af(0, g + 0.2, 'mid')],
+  mob: g => [Hu(0), Hu(0.55), Hu(1.1), Af(1.1, g, 'mid')],
+  pack: g => [Hu(0), Hu(0.55), Hu(1.1), Af(1.1, g, 'turn')],
+  twins: g => [Hu(0), Hu(0.6), Af(0.6, g, 'sprint'), Af(0.6, g + 0.8, 'sprint')],
+  rush: g => [{ k: 'e', at: 0.8 }, Hu(2.4), Hu(3), Af(3, g, 'sprint')], // late ones with a runner at their heels
+  crawl: g => [Mo(0, 'crawl'), Hu(TT.crawl - 5.85 - g - 0.9), Hu(TT.crawl - 5.85 - g - 0.3)], // something crawls up the corridor, slowly; the humans come later and overtake it
+  both: g => [Mo(0, 'crawl'), Hu(TT.crawl - 5.85 - g - 1.5), Hu(TT.crawl - 5.85 - g - 0.9), Af(TT.crawl - 5.85 - g - 0.9, g, 'sprint')], // a crawler, humans who overtake it, and a runner who overtakes them all
+  wolf: g => [Hu(0), Hu(0.55), Af(0.55, g + 0.15, 'grow'), Af(0.55, g + 1.3, 'walk')],
+  // the moment the door opens
+  instant: () => [Mo(0, 'sprint', { wait: 0, far: -12 })], // it runs at us the moment the door opens
+  bolt: () => [Ru(0)], // a human runs at us the moment the door opens
+  sham: g => Aft([Ru(0)], g + 0.1, 'dash'), // two come running. The second looks human, until its face changes as it runs
+  shamlone: () => [Mo(0.3, 'dash')], // it runs like a human who is afraid
+  dashpair: () => [Mo(0.2, 'dash'), Mo(0.9, 'dash')],
+  stampede: g => Aft([Ru(0), Ru(0.5), Ru(1)], g, 'sprint', { wait: 0.2 }), // three run for their lives
+  herd: g => Aft([Ru(0.2), Ru(0.7), Ru(1.2)], g + 0.1, 'dash'), // four come running, and the last is none of them
+  overtake: () => [Hu(0), Hu(0.6), Ru(1.4)], // one runs past the others
+  catch: g => Aft([Hu(0), Hu(0.6), Ru(3.7)], g, 'sprint', { wait: 0.3 }), // a latecomer runs for the elevator, and something runs after them
+  overtaken: g => [Mo(0.1, 'walk'), Ru(TT.walk - 3.69 - g), Ru(TT.walk - 3.19 - g)], // an infected walks up the corridor; behind it humans come running and pass it
+  // out of the alcove on the left
+  nook: () => [Hk(0.5)], // somebody has been hiding in the alcove
+  nooks: () => [Hk(0.3), Hk(1.3)],
+  nook2: g => Aft([Hk(0.3)], g + 0.2, 'lurk'), // a human out of the alcove, and then what was in there with them
+  nookdash: g => Aft([Hk(0.2)], g + 0.3, 'dash'),
+  nooksprint: g => Aft([Hk(0.2), Hk(1)], g, 'sprint', { wait: 0.4 }),
+  nookmob: g => Aft([Hk(0.3), Hu(0), Hu(0.6)], g, 'mid'),
+  hide: g => [Mo(0, 'walk'), Hk(TT.walk - 3.01 - g)], // an infected comes up the corridor; a human slips out of the alcove in front of it
+  // those who change
+  linegrow: g => [Hu(0), Hu(0.55), Hu(1.1), Hu(1.65), Af(1.65, g + 0.15, 'grow')], // five in a row, and the last one is not human
+  cortege: g => [Hu(0), Af(0, g + 0.3, 'grow'), Af(0, g + 1, 'grow'), Af(0, g + 1.7, 'grow')],
+  doublemid: g => [Hu(0), Af(0, g + 0.2, 'mid'), Af(0, g + 1.1, 'turn')],
+  allchange: () => [Mo(0.3, 'grow'), Mo(0.9, 'mid'), Mo(1.6, 'turn')], // three who look human. None of them is
+  flank: g => [Hu(0), Sh(0, g), Sh(0, g + 0.9, 0.75)], // one human and two who stop
+  quartet: g => [Hu(0), Hu(0.55), Hu(1.1), Sh(1.1, g)],
+  couple: () => [Hu(0), Hu(0.15)], // two side by side, and both are human
+  couplerun: g => Aft([Hu(0), Hu(0.15)], g, 'sprint'),
+  wavegrow: g => [Hu(0), Hu(0.6), Hu(8.7), Af(8.7, g + 0.2, 'grow')],
+  waveturn: g => [Hu(0), Hu(0.6), Hu(8.7), Af(8.7, g + 0.2, 'turn')],
+  latecreep: g => [{ k: 'e', at: 1 }, Hu(2.8), Af(2.8, g + 0.4, 'walk')],
+  lurkrun: g => [Hu(0), Hu(0.55), Af(0.55, g, 'lurk'), Af(0.55, g + 0.6, 'sprint')],
+  // waiting
+  single: () => [Hu(0)],
+  longwait: () => [{ k: 'e', at: 0.9 }, { k: 'e', at: 2 }, Hu(2.9)], // nearly three seconds nobody, and then one human
+  whisper: () => [{ k: 'e', at: 0.5 }, { k: 'e', at: 2 }, { k: 'e', at: 3.6 }],
+  trail: () => [Hu(0), Hu(2.6), Hu(5.2), Hu(7.8)], // one after the other, far apart
+  trailrun: g => [Hu(0), Hu(2.6), Hu(5.2), Af(5.2, g, 'sprint')],
+  procession: () => [Hu(0), Hu(0.5), Hu(1), Hu(1.5), Hu(2), Hu(2.5), Hu(3)],
+  eyesrun: () => [{ k: 'e', at: 0.6 }, { k: 'e', at: 1.7 }, Mo(2.6, 'sprint', { wait: 0.2 })], // eyes in the fog, and then something runs
+  statue: () => [Mo(0.2, 'sprint', { wait: 4.5, far: -8 })], // it stands in the corridor and looks at us. For a long time
+  watcher: g => [Mo(0, 'sprint', { wait: 6.04 + g, far: -7 }), Hu(0.4), Hu(1)], // it stands in the corridor when the door opens; the humans walk past it
+  crawlgrow: g => [Mo(0, 'crawl'), Hu(TT.crawl - 7.45 - g), Hu(TT.crawl - 6.85 - g), Af(TT.crawl - 6.85 - g, g + 0.15, 'grow')], // past the crawler come three, and the third is not human
+  crawlrun: g => [Mo(0, 'crawl'), Ru(TT.crawl - 3.59 - g)], // when the crawler is half way, a human comes running and passes it
+  crawl2: g => [Mo(0, 'crawl'), Mo(1.2, 'crawl'), Hu(TT.crawl - 5.85 - g - 0.9), Hu(TT.crawl - 5.85 - g - 0.3)]
+};
+const LEVELS = [ // a level has as many floors as it has entries here: from five to twenty
+  ['two', 'creep', 'late', 'charge', 'bolt'],
+  ['instant', 'lone', 'behind', 'sprint', 'wave', 'panic'],
+  ['guest', 'duo', 'none', 'grow', 'ambush', 'half', 'nook', 'shamlone'],
+  ['crawl', 'trio', 'flee', 'eyes', 'pair', 'horde', 'couple', 'sham', 'hide'],
+  ['stalker', 'mob', 'crowd', 'rush', 'wolf', 'turn', 'nook2', 'trail', 'statue', 'herd'],
+  ['tail', 'twins', 'crawlrun', 'both', 'overtaken', 'pack', 'instant', 'flank', 'allchange', 'catch', 'linegrow', 'watcher']
+];
+const gap = lv => Math.max(0.8, 1.5 - lv * 0.09);
+function plan(lv) {
+  let names = LEVELS[lv - 1];
+  if (!names) { const pool = Object.keys(PAT); for (let i = pool.length - 1; i > 0; i--) { const j = rand() * (i + 1) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; } names = pool.slice(0, Math.min(20, lv + 1 + (rand() * 4 | 0))); }
+  return names.map(n => PAT[n](gap(lv)).sort((a, b) => a.at - b.at));
+}
+
+// ---------- state ----------
+let mode = 'menu', paused = false, soundOn = true, ac = null, out = null, time = 0, level = 1, hearts = 3, saved = 0, totalGood = 0, cur = 0, pos = 0, shown = -1, door = 0, doorT = 0, pending = null, travel = null;
+let musT = 3, lowT = 9;
+let floors = [], aboard = [], bcd = 0, endT = 0, shake = 0, yaw = 0, used = 0, menuAt = 0, humT = 0, ambT = 6, threat = 99, openT = 0, hold = 0, rode = false, canShut = false;
+try { const d = JSON.parse(localStorage.getItem('nachtaufzug') || '{}'); level = Math.max(1, d.level | 0) || 1; } catch (e) {}
+const save = () => { try { localStorage.setItem('nachtaufzug', JSON.stringify({ level })); } catch (e) {} };
+
+function audio() {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = soundOn ? 1 : 0; out.connect(ac.destination);
+    for (const f of [52, 55.5, 104.5]) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.value = f > 100 ? 0.012 : 0.045; o.connect(g).connect(out); o.start(); } // a low drone that never stops
+    // the music is the same all the time, whatever is coming: a dark chord of low strings that swells and fades
+    const lp = ac.createBiquadFilter(), pad = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(); lp.type = 'lowpass'; lp.frequency.value = 250; pad.gain.value = 0.05; lp.connect(pad).connect(out);
+    for (const f of [55, 58.27, 82.4, 110.7]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp); o.start(); }
+    lfo.frequency.value = 0.06; lg.gain.value = 0.035; lfo.connect(lg).connect(pad.gain); lfo.start();
+  } catch (e) {} }
+  ac?.resume?.();
+}
+function tone(f, d = 0.18, type = 'triangle', vol = 0.15, when = 0, slide = 1) {
+  if (!ac || !out || !soundOn) return;
+  const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * slide, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(out); o.start(t); o.stop(t + d + 0.05);
+}
+let noiseBuf = null;
+function noise(d, f0, f1, vol = 0.2, when = 0) {
+  if (!ac || !out || !soundOn) return;
+  try {
+    if (!noiseBuf) { noiseBuf = ac.createBuffer(1, ac.sampleRate * 1.3, ac.sampleRate); const a = noiseBuf.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
+    const t = ac.currentTime + when, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + d + 0.02);
+  } catch (e) {}
+}
+// Recorded sounds (CC0, from freesound.org), one after another in one file: name: [start, length] in seconds.
+// Until the file has loaded, and wherever it cannot be played, the oscillators below make the sound instead.
+const CLIPS = {open:[0.12,1.64],close:[1.88,1.59],bang0:[3.59,0.63],bang1:[4.34,0.44],bang2:[4.9,0.49],bang3:[5.51,0.458],pound:[6.088,1.85],smash:[8.058,1.9],kick:[10.078,0.87],glass:[11.068,0.6],roar:[11.788,1.31],shriek:[13.218,1.8],growl:[15.138,1.67],gore:[16.928,1.3],ding:[18.348,1.4],ride:[19.868,2.2],walk0:[22.188,0.3],walk1:[22.608,0.3],walk2:[23.028,0.3],walk3:[23.448,0.3],walk4:[23.868,0.3],run0:[24.288,0.24],run1:[24.648,0.24],run2:[25.008,0.24],run3:[25.368,0.24],run4:[25.728,0.24]};
+let fxBuf = null, fxAsked = false;
+function fxLoad() { // snd/fx.js holds the file as text
+  if (fxAsked || !ac || !window.FX) return; fxAsked = true;
+  try { const s = atob(window.FX), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+    const q = ac.decodeAudioData(a.buffer, b => { fxBuf = b; }, () => {}); if (q && q.catch) q.catch(() => {}); } catch (e) {}
+}
+function clip(name, vol = 1, rate = 1) { // true if the recording was played
+  const c = CLIPS[name]; if (!fxBuf || !c || !ac || !out || !soundOn) return false;
+  try { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = fxBuf; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(out); s.start(ac.currentTime, c[0], c[1]); return true; } catch (e) { return false; }
+}
+const any = n => Math.random() * n | 0, vary = () => 0.9 + Math.random() * 0.2;
+const sfx = {
+  door: () => clip('open', 0.9) || (noise(0.8, 300, 900, 0.16), tone(62, 0.6, 'sine', 0.12)), // the door slides open
+  slam: () => clip('close', 1) || (noise(0.6, 500, 200, 0.14), noise(0.16, 220, 70, 0.5, 0.62), tone(70, 0.22, 'square', 0.2, 0.62, 0.5)), // it slides shut and locks
+  shut: () => clip('bang0', 1, 0.8) || (noise(0.16, 220, 70, 0.5), tone(70, 0.22, 'square', 0.2, 0, 0.5)), // it is thrown shut
+  ding: () => clip('ding', 0.7) || (tone(659, 0.7, 'sine', 0.11), tone(523, 1.0, 'sine', 0.09, 0.28)), hum: () => tone(64, 0.24, 'sawtooth', 0.04, 0, 1.12), ride: () => clip('ride', 0.9),
+  board: () => { tone(440, 0.12, 'sine', 0.09); tone(587, 0.22, 'sine', 0.09, 0.1); },
+  steps: v => clip('walk' + any(5), 0.5 * v, vary()) || (tone(92, 0.05, 'triangle', 0.07 * v, 0, 0.7), noise(0.04, 700, 300, 0.05 * v)), // everybody who walks sounds the same
+  run: v => { if (!clip('run' + any(5), v, vary() * 0.85)) noise(0.07, 420, 110, 0.34 * v); tone(60, 0.08, 'sine', 0.22 * v, 0, 0.6); }, // a running step, and the thud of it in the floor
+  screech: () => clip('roar', 0.9, vary()) || (tone(1250, 0.55, 'sawtooth', 0.1, 0, 0.3), noise(0.55, 2600, 900, 0.16)), // it roars
+  bang: () => clip(any(3) ? 'bang' + (1 + any(3)) : 'bang0', 0.9, vary() * 0.9) || (tone(74, 0.13, 'square', 0.26, 0, 0.5), noise(0.1, 320, 100, 0.32)), // a fist on the door
+  pound: () => { clip('bang0', 1); clip('pound', 0.9); }, growl: () => clip('growl', 0.55, vary()) || (tone(70, 0.5, 'sawtooth', 0.07, 0, 0.6), noise(0.4, 300, 140, 0.08)),
+  smash: () => { if (!clip('smash', 1)) { noise(0.5, 900, 120, 0.6); tone(55, 0.4, 'square', 0.3, 0, 0.5); } clip('glass', 0.7); }, // it runs into the door: wood, steel and glass give way
+  kick: () => clip('kick', 0.9, vary()) || (tone(74, 0.13, 'square', 0.26, 0, 0.5), noise(0.1, 320, 100, 0.32)),
+  whisper: () => noise(1.2, 2600, 1700, 0.035), far: () => tone(82, 0.09, 'square', 0.05, 0, 0.6),
+  scream: () => { clip('shriek', 1); clip('gore', 0.6); tone(640, 0.75, 'sawtooth', 0.26, 0, 2.3); tone(700, 0.75, 'square', 0.1, 0, 2.05); noise(0.75, 1400, 4200, 0.4); },
+  lose: () => [220, 196, 165, 110].forEach((n, i) => tone(n, 0.5, 'sine', 0.16, 0.5 + i * 0.3)), win: () => [392, 494, 587, 784].forEach((n, i) => tone(n, 0.5, 'sine', 0.1, i * 0.2))
+};
+function pop(text, wp, cls) {
+  const v = wp.clone().project(camera); if (v.z > 1) return; const d = document.createElement('div');
+  d.className = 'pop ' + (cls || ''); d.textContent = text; d.style.left = clamp((v.x + 1) / 2 * innerWidth, 60, innerWidth - 60) + 'px'; d.style.top = clamp((1 - v.y) / 2 * innerHeight, 60, innerHeight - 60) + 'px';
+  document.body.appendChild(d); setTimeout(() => d.remove(), 1050);
+}
+let bannerTO = 0;
+function banner(text, sec = 2) { const b = $('banner'); b.textContent = text; b.classList.add('on'); clearTimeout(bannerTO); bannerTO = setTimeout(() => b.classList.remove('on'), sec * 1000); }
+function hud() {
+  $('saved').textContent = saved; $('lvl').textContent = 'Level ' + level + ' · Etage ' + Math.min(cur + 1, floors.length) + ' von ' + floors.length;
+  $('hearts').innerHTML = [0, 1, 2].map(i => '<i' + (i < hearts ? '' : ' class="off"') + '>♥</i>').join('');
+  $('shut').textContent = cur >= floors.length - 1 ? 'Tür zu · zum Dach ▲' : 'Tür zu ▲';
+}
+let hintTO = 0;
+function hint(text, sec = 10) { const e = $('hint'); e.textContent = text; e.hidden = false; clearTimeout(hintTO); hintTO = setTimeout(() => { e.hidden = true; }, sec * 1000); }
+const HINTS = { // level.floor
+  '1.0': touch ? 'Lass die Menschen herein. Dann tippe auf den roten Knopf: Tür zu – und der Aufzug fährt sofort weiter.' : 'Lass die Menschen herein. Dann Leertaste oder Knopf: Tür zu – und der Aufzug fährt sofort weiter.',
+  '1.1': 'Nicht alles, was kommt, ist ein Mensch. Tür zu, bevor es an der Schwelle ist – aber erst, wenn die Menschen drin sind.',
+  '1.2': 'Niemand zu sehen? Warte und horch. Erst nach fünf stillen Sekunden kommt keiner mehr.',
+  '1.3': 'Da rennt etwas. Schau hin, was es ist – und Tür zu, bevor es da ist.',
+  '1.4': 'Auch Menschen rennen. Sieh hin, wer da kommt, bevor du schließt.',
+  '2.0': 'Finger an den Knopf! Manchmal rennt es los, sobald die Tür aufgeht.',
+  '3.6': 'Sieh auch in die Nische links. Von dort kann jemand kommen.',
+  '3.7': 'Wer rennt wie ein Mensch, ist nicht immer einer. Schau auf das Gesicht.',
+  '3.0': 'Manche sehen aus wie Menschen. Erst im Näherkommen verzieht sich ihr Gesicht.',
+  '2.1': 'Ein Mensch? Lass ihn nicht aus den Augen, bis er an der Tür ist.',
+  '3.1': 'Zwei kommen nebeneinander. Sieh beiden ins Gesicht, bis zuletzt.',
+  '4.0': 'Es kriecht langsam. Schließ nicht zu früh – vielleicht kommt noch jemand.'
+};
+const tell = () => { const t = HINTS[level + '.' + cur]; if (t) hint(t); else $('hint').hidden = true; };
+// the face that jumps at you: drawn once
+{ const x = $('scare').getContext('2d'), el = (cx, cy, rx, ry, c) => { x.fillStyle = c; x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, TAU); x.fill(); };
+  el(256, 262, 172, 218, '#aab39b'); el(256, 300, 150, 180, '#b9c2aa'); el(150, 300, 40, 90, 'rgba(60,70,50,.35)'); el(362, 300, 40, 90, 'rgba(60,70,50,.35)');
+  x.strokeStyle = 'rgba(70,25,45,.7)'; x.lineWidth = 4; for (const [a, b, c, d] of [[120, 120, 170, 170], [170, 170, 150, 215], [392, 120, 342, 170], [342, 170, 365, 220], [256, 60, 250, 130], [250, 130, 275, 160]]) { x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.stroke(); }
+  el(178, 218, 54, 64, '#050303'); el(334, 218, 54, 64, '#050303'); x.shadowColor = '#f2ff5a'; x.shadowBlur = 34; el(184, 224, 15, 15, '#f2ff5a'); el(328, 224, 15, 15, '#f2ff5a'); x.shadowBlur = 0;
+  el(256, 388, 108, 84, '#070303'); x.fillStyle = '#e9e4d0';
+  for (let i = 0; i < 8; i++) { const tx = 164 + i * 23; x.beginPath(); x.moveTo(tx, 322 + Math.abs(i - 3.5) * 5); x.lineTo(tx + 23, 322 + Math.abs(i - 3.5) * 5); x.lineTo(tx + 11, 366); x.fill(); x.beginPath(); x.moveTo(tx + 6, 458 - Math.abs(i - 3.5) * 7); x.lineTo(tx + 26, 458 - Math.abs(i - 3.5) * 7); x.lineTo(tx + 16, 418); x.fill(); }
+}
+if (typeof Image !== 'undefined') { const im = new Image(); im.onload = () => { try { const x = $('scare').getContext('2d'); x.clearRect(0, 0, 512, 512); x.save(); x.beginPath(); x.ellipse(256, 256, 240, 252, 0, 0, TAU); x.clip(); x.drawImage(im, -30, -40, 572, 640); x.restore(); } catch (e) {} }; im.src = 'img/hag.jpg'; }
+function scare() { const c = $('scare'), f = $('flash'); c.hidden = true; void c.offsetWidth; c.hidden = false; setTimeout(() => { c.hidden = true; }, 760); f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 300); }
+
+// ---------- a level ----------
+function setup() {
+  for (const F of floors) { scene.remove(F.g); dispose(F.g); } for (const c of [...crowd.children]) crowd.remove(c); for (const c of cracks.splice(0)) c.parent.remove(c);
+  rand = seeded(level * 7919 + 3); totalGood = 0; aboard = []; faceN = level * 3; monN = level * 5; styleN = level + 3;
+  floors = plan(level).map((ev, i) => {
+    let hn = 0; const nk = ev.some(e => e.nook);
+    for (const e of ev) {
+      if (e.k === 'h') { e.lane = e.nook ? -0.42 : nk ? 0.42 : (hn++ % 2 ? 1 : -1) * 0.42; e.x0 = e.nook ? -3.9 : e.lane; e.z0 = e.nook ? -6 : FAR; e.look = look('h'); totalGood++; } // nook: this one waits in the alcove on the left
+      else if (e.k === 'e') { e.x0 = pick([-1.7, 1.7, -0.6, 0.8]); e.z0 = rnd(-15, -11); }
+      else if (e.mode === 'lurk') { e.lane = -0.2; e.x0 = -3.9; e.z0 = -6; e.look = look('m'); }
+      else if (e0(e.mode)) { e.lane = (hn++ % 2 ? 1 : -1) * 0.42; e.x0 = e.lane; e.z0 = FAR; e.look = look(e.mode); } // it walks in the rows of the others
+      else { e.lane = e.mode === 'sprint' ? rnd(-0.3, 0.3) : pick([-0.42, 0.42]); e.x0 = e.lane; e.z0 = e.mode === 'sprint' ? e.far || -16 : FAR; e.look = look(e.mode === 'crawl' ? 'crawl' : 'm'); }
+    }
+    const th = Object.assign({}, THEMES[i < 6 ? i : 1 + (i - 1) % 5], { k: i ? String(i) : 'E' }); // a house can have twenty floors: above the fifth the corridors come again
+    return { g: corridor(th, i), th, ev, next: 0, t: 0, actors: [], left: 0 };
+  });
+  rand = Math.random;
+  hearts = 3; saved = 0; cur = 0; pos = 0; shown = -1; $('where').textContent = THEMES[0].n; door = 0; doorT = 0; pending = null; travel = null; bcd = 0; endT = 0; yaw = 0; used = 0; shake = 0; threat = 99; openT = 0.7; hold = 0; hud();
+}
+const e0 = mode => mode === 'grow' || mode === 'turn' || mode === 'shift' || mode === 'mid' || mode === 'dash'; // these start as a human
+function spawn(F, ev) {
+  if (ev.k === 'e') { const g = grp(F.g, ev.x0, 1.78, ev.z0); for (const s of [-1, 1]) put(g, GEO.eye, EYES, s * 0.09, 0, 0); F.actors.push({ k: 'e', g, F, t: 2.3 }); if (F.g.visible) sfx.whisper(); return; }
+  const mon = ev.k === 'm', e = { k: ev.k, mon, mode: ev.mode, g: person(ev.look), F, x: ev.x0, z: ev.z0, lane: ev.lane, run: ev.run, hold: ev.hold, state: 'come', t: 0, kn: 0, m: mon && !e0(ev.mode) ? 1 : 0, ph: rand() * TAU, fl: rand(), mv: 0, dir: 0, wave: false, rev: false, h: 2 };
+  if (ev.mode === 'sprint') { e.state = 'pause'; e.t = ev.wait != null ? ev.wait : 0.9; } else if (ev.mode === 'lurk') { e.state = 'pause'; e.t = 0.35; e.dir = Math.PI / 2; }
+  e.g.position.set(e.x, 0, e.z); e.g.rotation.y = e.dir; F.g.add(e.g); F.actors.push(e);
+}
+const gone = e => { e.F.g.remove(e.g); e.F.actors.splice(e.F.actors.indexOf(e), 1); if (e.mon && e.g.userData.mat) e.g.userData.mat.dispose(); };
+function board(e) {
+  gone(e); crowd.add(e.g); aboard.push(e); const j = saved; e.state = 'in'; e.x = -1.5 + (j % 5) * 0.72 + ((j / 5 | 0) % 2) * 0.15; e.z = 4.6 + (j / 5 | 0) * 0.7; e.g.position.set(e.x, 0, e.z); e.g.rotation.y = e.dir = Math.PI; e.mv = 0; e.wave = false;
+  saved++; sfx.board(); pop(pick(['Danke!', 'Endlich …', 'Schnell weg hier!', 'Puh!']), P(e.lane * 2, 1.9, -0.6), 'gold'); hud();
+}
+// what a runner leaves in the glass of the door. The cracks stay until the level is over
+const CRACKM = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), R = Math.random; x.strokeStyle = 'rgba(226,234,230,.92)'; x.lineCap = 'round';
+  const ends = []; for (let i = 0; i < 12; i++) { let a = i / 12 * TAU + R() * 0.3, r = 0, px = 128, py = 128; const len = 55 + R() * 65; x.lineWidth = 1.2 + R() * 1.6; x.beginPath(); x.moveTo(px, py);
+    while (r < len) { r += 12 + R() * 14; a += (R() - 0.5) * 0.45; px = 128 + Math.cos(a) * r; py = 128 + Math.sin(a) * r; x.lineTo(px, py); if (R() < 0.5) ends.push([px, py]); } x.stroke(); }
+  x.lineWidth = 1; for (let i = 1; i < ends.length; i++) if (Math.hypot(ends[i][0] - ends[i - 1][0], ends[i][1] - ends[i - 1][1]) < 60) { x.beginPath(); x.moveTo(ends[i - 1][0], ends[i - 1][1]); x.lineTo(ends[i][0], ends[i][1]); x.stroke(); }
+  const g = x.createRadialGradient(128, 128, 0, 128, 128, 26); g.addColorStop(0, 'rgba(235,240,236,.85)'); g.addColorStop(1, 'rgba(235,240,236,0)'); x.fillStyle = g; x.fillRect(96, 96, 64, 64);
+  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false, opacity: 0.8 }); })();
+const cracks = [];
+function crack(x) { // x: where it hit
+  if (cracks.length >= 6) return; const leaf = x < 0 ? doorL : doorR, m = put(leaf, GEO.crack, CRACKM, clamp(x - (x < 0 ? -0.6 : 0.6), -0.35, 0.35) + (Math.random() - 0.5) * 0.3, 1.2 + Math.random() * 0.55, 0.03);
+  m.rotation.z = Math.random() * TAU; m.scale.setScalar(0.75 + Math.random() * 0.5); m.renderOrder = 3; cracks.push(m);
+}
+function attack(e) { // an infected got in: it costs a life, the door is thrown shut and the elevator leaves
+  gone(e); hearts--; shake = 0.9; scare(); sfx.scream(); door = 0; doorT = 0; sfx.shut();
+  for (const o of e.F.actors) if (o.mon && o.state === 'enter') { o.state = 'bang'; o.t = 1.2; o.z = Math.min(o.z, GATE); }
+  hud(); if (hearts <= 0) { mode = 'lost'; endT = 0; $('ctl').hidden = true; sfx.lose(); } else { pending = cur + 1; hold = 1; }
+}
+function walk(e, tx, tz, spd, dt) { // nobody cuts through a wall: an alcove is left straight through its arch
+  let gx = tx, gz = tz;
+  if (Math.abs(e.x) > 2.3 && (Math.abs(tx) <= 2.3 || Math.abs(tz - e.z) > 0.1)) { gx = Math.sign(e.x) * 2.1; gz = e.z; }
+  const end = gx === tx && gz === tz, dx = gx - e.x, dz = gz - e.z, d = Math.hypot(dx, dz); if (d < 0.06) return end;
+  const s = Math.min(d, spd * dt); e.x += dx / d * s; e.z += dz / d * s; e.dir = Math.atan2(dx, dz); e.mv = spd; return end && d - s < 0.06;
+}
+const speed = e => e.mode === 'sprint' ? 7.5 : e.mode === 'lurk' ? 6.5 : e.mode === 'dash' ? 5.6 : e.mode === 'turn' || e.mode === 'mid' ? (e.rev ? 7 : VH) : e.mode === 'shift' ? (e.rev ? 4.5 : VH) : e.mode === 'crawl' ? 1.4 : VH; // one that walks, walks as fast as a human
+function reveal(e) { e.rev = true; e.m = 1; }
+function updFloor(F, i, dt) { // returns how near the nearest infected is
+  const here = mode === 'play' && !travel && i === cur, open = here && door > 0.55, vis = F.g.visible; let near = 99;
+  if (here && door > 0.5) F.t += dt;
+  while (F.t > 0 && F.next < F.ev.length && F.ev[F.next].at <= F.t) spawn(F, F.ev[F.next++]); // nobody sets off before the door has opened on their floor
+  for (let j = 0; j < F.actors.length; j++) {
+    const e = F.actors[j]; e.mv = 0; e.wave = false;
+    if (e.k === 'e') { e.t -= dt; e.g.scale.setScalar(clamp(Math.min(e.t * 2.5, (2.3 - e.t) * 4), 0.001, 1)); if (e.t <= 0) { gone(e); j--; } continue; }
+    if (!e.mon) {
+      if (e.state === 'come') { // walk to the door; if it is closed, queue up in front of it
+        let q = 0; for (const o of F.actors) if (o !== e && o.k === 'h' && o.state === 'come' && o.lane > 0 === e.lane > 0 && (o.z > e.z || (o.z === e.z && F.actors.indexOf(o) < j))) q++;
+        if (walk(e, e.lane, GATE - q * 0.8, e.run ? 5.6 : VH, dt)) { e.dir = 0; if (q === 0 && open && bcd <= 0) { e.state = 'in2'; bcd = 0.4; } else e.wave = here; }
+      } else { walk(e, e.lane, 1, 3.6, dt); if (e.z > 0.25) { board(e); j--; continue; } }
+    } else {
+      const v = speed(e), enter = open && pending === null; // once we have pressed, nothing gets in any more
+      if (e.state === 'pause') { e.t -= dt; if (e.t <= 0) e.state = 'come'; } // no roar, no drum: until it is at the door, an infected makes no sound that a human would not make
+      else if (e.state === 'turning') { e.t -= dt; e.m = clamp(1 - e.t / e.T, 0, 1); if (e.t <= 0) { e.state = 'come'; reveal(e); } } // it stands still while its picture changes
+      else if (e.state === 'come') {
+        if (e.mode === 'grow') e.m = clamp((e.z + 9) / 6.5, 0, 1); // the nearer it comes, the less of the human is left
+        else if (e.mode === 'dash') e.m = clamp((e.z + 11.5) / 6.5, 0, 1); // the same, running
+        else if (e.mode === 'mid' && !e.rev) { e.m = clamp((e.z + 9) / 3.6, 0, 1); if (e.m >= 1) reveal(e); } // it changes in the middle of the corridor, walking, and then it runs
+        else if (e.mode === 'turn' && !e.rev) { e.m = clamp((e.z + 8.4) / 0.6, 0, 1); if (e.m >= 1) reveal(e); } // within one step it is something else, and runs
+        if (e.mode === 'shift' && !e.rev && e.z > -4.5) { e.state = 'turning'; e.t = e.T = e.hold; } // close to the door, where we see every bit of it
+        else if (walk(e, e.lane, GATE, v, dt)) {
+          if (enter) e.state = 'enter';
+          else { const hard = v > 5; e.hard = hard; e.state = 'bang'; e.t = 1.9; e.kn = hard ? 0.75 : 0.55; if (here && door > 0.06) door = 0.06; // it throws itself against the door, and only now it is heard. One that came running nearly breaks it
+            if (vis) { hard ? sfx.smash() : sfx.pound(); hard ? sfx.screech() : sfx.growl(); } if (here) { shake = Math.max(shake, hard ? 0.7 : 0.3); if (hard) crack(e.lane); } }
+        }
+      } else if (e.state === 'bang') {
+        e.dir = 0; e.t -= dt; e.kn -= dt; if (e.kn <= 0) { e.kn = e.hard ? 0.5 : 0.36; if (vis) { e.hard ? sfx.kick() : sfx.bang(); if (here) shake = Math.max(shake, e.hard ? 0.3 : 0.16); } }
+        if (e.t <= 0) e.state = 'leave';
+      } else if (e.state === 'enter') { walk(e, e.lane, 1, Math.max(v, 6), dt); if (e.z > 0.25) { attack(e); j--; continue; } }
+      else if (walk(e, e.lane, -16.5, 3.4, dt) || e.z < -15) { gone(e); j--; continue; }
+      if (here && e.state !== 'leave') near = Math.min(near, -e.z);
+    }
+    if (vis) { pose(e, dt);
+      if (here && e.mv) { e.st = (e.st || 0) - dt; if (e.st <= 0) { const run = e.mv > 5, slow = e.mode === 'crawl', v = clamp(1 + e.z / 20, 0.22, 1); e.st = run ? 0.24 : 0.46; if (!slow) run ? sfx.run(v) : sfx.steps(v); } } } // steps, louder the nearer. A human and an infected sound the same, walking or running; what crawls makes no sound
+  }
+  return near;
+}
+function pose(e, dt) { // everybody moves in the same way: a flat picture that comes up the corridor. Nothing but the picture itself tells what somebody is
+  const g = e.g, u = g.userData, c = u.card;
+  if (e.mv) e.ph += dt * (4 + e.mv * 2.2);
+  let y = e.mv ? Math.abs(Math.sin(e.ph)) * (e.mv > 5 ? 0.07 : 0.04) : 0, tilt = 0;
+  if (e.wave) y = Math.abs(Math.sin(time * 7 + e.fl * 9)) * 0.07; // waiting in front of the closed door
+  if (e.state === 'bang') { tilt = Math.sin(time * 23) * 0.09; y += Math.abs(Math.sin(time * 23)) * 0.04; } // only at the door of the elevator it throws itself about
+  else if (e.state === 'in' && mode === 'won' && saved >= totalGood) y = Math.abs(Math.sin(time * 6 + e.fl * 9)) * 0.06;
+  if (u.mat) u.mat.uniforms.m.value = e.m; // one that changes: only its picture changes
+  c.position.y = y; c.rotation.z = tilt;
+  g.position.set(e.x, 0, e.z); g.rotation.y = e.state === 'in' ? Math.PI : 0; // a flat picture always faces us; in the cabin it faces the door
+}
+
+// ---------- the elevator ----------
+function shutDoor() { // the one thing we can do: on every floor the door closes once, and then the elevator leaves
+  if (mode !== 'play' || paused || travel || pending !== null || door < 0.9) return;
+  pending = cur + 1; doorT = 0; hold = 0.3; sfx.slam(); $('hint').hidden = true; hud();
+}
+function arrive() {
+  const F = floors[cur]; F.left = F.actors.filter(e => e.k === 'h').length + F.ev.slice(F.next).filter(e => e.k === 'h').length; // whoever was still in the corridor
+  cur = travel.to; pos = cur; travel = null; shake = 0.15;
+  if (cur < floors.length) { sfx.ding(); banner(floors[cur].th.n, 1.2); openT = 0.4; tell(); hud(); return; }
+  // the roof: now it shows whether anybody was left behind
+  $('ctl').hidden = true; $('hint').hidden = true; mode = 'won'; endT = 0; const n = totalGood - saved;
+  if (n) { sfx.lose(); banner(n === 1 ? 'Ein Mensch blieb zurück.' : n + ' Menschen blieben zurück.', 2.6); } else { sfx.win(); banner('Niemand wurde zurückgelassen.', 2.6); }
+}
+let goAction = null, againAction = null;
+function menu(title, text, btn, action, win, again) {
+  $('mtitle').textContent = title; $('mtext').textContent = text; $('go').textContent = btn; goAction = action; againAction = again || null; $('again').hidden = !again; $('menu').classList.toggle('win', !!win); $('menu').hidden = false; $('ctl').hidden = true; $('hint').hidden = true; menuAt = performance.now();
+}
+function startLevel() {
+  audio(); fxLoad(); setup(); mode = 'play'; paused = false; $('menu').hidden = true; $('ctl').hidden = false;
+  banner('Level ' + level + ' · ' + floors.length + ' Etagen bis zum Dach', 2.2); tell();
+}
+function togglePause() {
+  if (mode !== 'play') return;
+  if (!paused) { paused = true; menu('Pause', 'Level ' + level + ' · Menschen im Aufzug: ' + saved, 'Weiter', () => { paused = false; $('menu').hidden = true; $('ctl').hidden = false; }); }
+  else { paused = false; $('menu').hidden = true; $('ctl').hidden = false; }
+}
+const clock = s => (s / 60 | 0) + ':' + String(s % 60 | 0).padStart(2, '0');
+
+// ---------- input ----------
+addEventListener('keydown', e => {
+  const key = e.key.toLowerCase();
+  if (key === ' ' || key === 'enter') { // space and enter close the door. In a menu they press its button
+    if (e.repeat) return; e.preventDefault();
+    if (!$('menu').hidden) { if (performance.now() - menuAt > 600) $('go').click(); } else shutDoor();
+  } else if (key === 'escape' || key === 'p') togglePause();
+});
+$('shut').addEventListener('click', () => { audio(); shutDoor(); $('shut').blur(); });
+$('again').addEventListener('click', () => { audio(); if (againAction) againAction(); });
+$('go').addEventListener('click', () => { audio(); goAction ? goAction() : startLevel(); });
+$('pause').addEventListener('click', togglePause);
+$('snd').addEventListener('click', () => { soundOn = !soundOn; $('snd').classList.toggle('off', !soundOn); if (soundOn) audio(); if (out) out.gain.value = soundOn ? 1 : 0; });
+{
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  const isFs = () => document.fullscreenElement || document.webkitFullscreenElement;
+  if (!req || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('fs').hidden = true;
+  $('fs').addEventListener('click', async () => {
+    try { if (isFs()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document); else await req.call(el); }
+    catch (e) { banner('Vollbild geht hier leider nicht.', 1.5); }
+  });
+}
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = portrait() ? 85 : 62; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize);
+
+// ---------- main update ----------
+function update(dt) {
+  TIME.value = time;
+  if (mode === 'play') used += dt;
+  // the door opens by itself when we arrive. Once it has been closed and is fully shut, the elevator moves
+  door = clamp(door + (doorT ? dt / 0.9 : -dt / 0.7), 0, 1); bcd -= dt;
+  if (mode === 'play' && !travel && pending === null && !doorT) { openT -= dt; if (openT <= 0) { doorT = 1; sfx.door(); } }
+  if (pending !== null && door <= 0 && mode === 'play') { hold -= dt; if (hold <= 0) { travel = { from: cur, to: pending, t: 0, T: 0.55 + 0.6 * Math.abs(pending - cur) }; pending = null; rode = sfx.ride(); } }
+  const can = mode === 'play' && !travel && pending === null && door >= 0.9; if (can !== canShut) { canShut = can; $('shut').disabled = !can; }
+  if (travel) {
+    travel.t += dt; const u = Math.min(1, travel.t / travel.T); pos = travel.from + (travel.to - travel.from) * u * u * (3 - 2 * u);
+    humT -= dt; if (!rode && humT <= 0) { humT = 0.2; sfx.hum(); }
+    if (u >= 1) arrive();
+  }
+  const kk = Math.round(pos), k = Math.min(kk, floors.length - 1); if (kk !== shown) { shown = kk; display(kk > k ? '▲' : floors[k].th.k); $('where').textContent = kk > k ? 'Dach' : floors[k].th.n; }
+  // the lamps of the floor we look at flicker, always in the same way: neither light nor music gives away who is coming. Fog and dust take the colour of the floor
+  const th = floors[k].th, flick = Math.sin(time * 13) + Math.sin(time * 31.7) > 1.25; rig.position.y = (k - pos) * HF;
+  hall.forEach((l, i) => { l.color.setHex(th.light); l.intensity = i === 1 && flick ? 0.15 : 1 - i * 0.12; });
+  fogCol.setHex(th.fog); FOG.color.lerp(fogCol, Math.min(1, dt * 4)); scene.background.copy(FOG.color); FOG.density += ((mode === 'won' ? 0.02 : 0.085) - FOG.density) * Math.min(1, dt * 3);
+  threat = 99;
+  floors.forEach((F, i) => {
+    F.g.position.y = (i - pos) * HF; F.g.visible = Math.abs(i - pos) < 0.99; threat = Math.min(threat, updFloor(F, i, dt));
+    if (F.g.visible) { F.g.userData.bulbs.forEach((b, n) => { b.visible = !(i === k && flick && n === 1); }); F.g.userData.dust.position.set(Math.sin(time * 0.23 + i) * 0.25, Math.sin(time * 0.4 + i) * 0.15, 0); }
+  });
+  if (mode === 'play') { // now and then the house makes a noise
+    ambT -= dt; if (ambT <= 0) { ambT = 5 + Math.random() * 8; Math.random() < 0.5 ? sfx.far() : sfx.whisper(); }
+  }
+  // music box notes from a sour scale, now and then a deep piano note
+  if (ac && out) {
+    musT -= dt; if (musT <= 0) { musT = 1.6 + Math.random() * 3.4; const f = [440, 466.2, 523.3, 622.3, 659.3, 830.6, 880][Math.random() * 7 | 0]; tone(f, 2.6, 'sine', 0.04); tone(f * 1.004, 2.6, 'sine', 0.025); if (Math.random() < 0.35) tone(f / 1.414, 2.8, 'sine', 0.035, 0.55); }
+    lowT -= dt; if (lowT <= 0) { lowT = 11 + Math.random() * 12; tone(41.2, 3, 'triangle', 0.16); tone(43.65, 3, 'triangle', 0.07, 0.03); noise(1.2, 300, 1500, 0.04, 0.2); }
+  }
+  // the lamp in the cabin is weak, and it flickers
+  const dim = Math.sin(time * 7.1) + Math.sin(time * 17.3) > 1.5; cabLamp.intensity = shake > 0.05 ? 0.15 : dim ? 0.2 : 0.6; cabBulb.color.setHex(dim || shake > 0.05 ? 0x4a4634 : 0xcfc49a); cabRed.color.setHex(Math.sin(time * 4) > 0 ? 0xa01818 : 0x2a0606);
+  doorL.position.set(-0.6 - door * 1.16, 0, -0.06); doorR.position.set(0.6 + door * 1.16, 0, -0.06);
+  for (const e of aboard) pose(e, dt);
+  if (mode === 'won') { // on the roof: how many are here, and how many are not
+    endT += dt; if (endT > 0.5) yaw += (Math.PI - yaw) * Math.min(1, dt * 3.2);
+    if (endT > 3.4) {
+      mode = 'menu'; const old = level, n = totalGood - saved, stars = '♥'.repeat(hearts) + '♡'.repeat(3 - hearts); level++; save();
+      const where = floors.map(F => F.left ? F.th.k + ' · ' + F.th.n + ': ' + F.left : '').filter(Boolean).join('\n');
+      menu(n ? 'Level ' + old + ': ' + n + ' verpasst' : 'Level ' + old + ': alle gerettet', 'Gerettet: ' + saved + ' von ' + totalGood + ' Menschen · Verpasst: ' + n + (n ? '\n' + where : '') + '\nLeben: ' + stars + ' · Zeit: ' + clock(used),
+        'Weiter zu Level ' + level, startLevel, true, n ? () => { level = old; save(); startLevel(); } : null);
+    }
+  } else if (mode === 'lost') {
+    endT += dt;
+    if (endT > 1.7) { mode = 'menu'; menu('Sie sind drin.', 'Zu viele Infizierte sind in den Aufzug gekommen.\nLevel ' + level + ' beginnt von vorn – alles kommt wieder genau so wie eben.\n\nTipp: Schließ die Tür, sobald der letzte Mensch drin ist und etwas anderes näher kommt.', 'Nochmal', startLevel); }
+  }
+  // camera: we stand in the cabin; after a win we turn round to the people we saved
+  shake -= dt; const sh = (shake > 0 ? shake * 0.12 : 0) + (travel ? 0.012 : 0), turn = yaw / Math.PI, cz = portrait() ? 3.4 : 2.9;
+  camera.position.set((Math.random() * 2 - 1) * sh, 1.58 + (Math.random() * 2 - 1) * sh, cz + (0.36 - cz) * turn); camera.rotation.set(0, yaw, 0);
+}
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.033, (now - last) / 1000); last = now;
+  if (!paused) { time += dt; update(dt); }
+  renderer.render(scene, camera);
+}
+if (touch) $('mtext').textContent = $('mtext').textContent.replace('Leertaste, Enter oder der rote Knopf: Tür zu', 'Tippe auf den roten Knopf unten: Tür zu');
+resize(); setup(); update(0);
+menu('Nachtaufzug', $('mtext').textContent + (level > 1 ? '\n\nDu bist in Level ' + level + '.' : ''), level > 1 ? 'Weiter mit Level ' + level : 'Einsteigen', startLevel);
+requestAnimationFrame(loop);
+}
+}
+</script>
+</body>
+</html>

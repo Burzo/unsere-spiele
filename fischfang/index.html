@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fischfang im Meer</title>
+<meta name="claude:search" content="Ein 3D-Kinderspiel unter Wasser: Ein Taucher fängt mit einem Netz bunte Fische, die von oben herabschwimmen. Im Hintergrund schwimmen Meeresschildkröten zwischen Seegras, Korallen und Lichtstrahlen. Gesteuert wird mit Finger, Maus oder Pfeiltasten. Ziel ist es, 150 Fische zu fangen und dem herabsinkenden Müll auszuweichen, der Minuspunkte gibt. Ein einfaches Fangspiel mit Vollbild-Knopf, gebaut mit Three.js.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#1690c4;font-family:Fredoka,system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#stage{position:fixed;inset:0}
+canvas{display:block}
+.hud{position:fixed;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.score{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:flex;align-items:center;gap:10px;background:rgba(4,48,82,.6);border:2px solid rgba(255,255,255,.35);border-radius:24px;padding:6px 16px 6px 10px}
+.pill svg{width:40px;height:28px;flex:none}
+.pill b{font-size:34px;line-height:1;display:block}
+.pill em{font-style:normal;font-size:19px;font-weight:600;opacity:.9}
+.pill span{font-size:14px;opacity:.85;display:block}
+.pill b span{display:inline;font-size:inherit;opacity:1}
+.pill.bad{background:rgba(190,40,40,.8)}
+[hidden]{display:none!important}
+.btns{display:flex;gap:8px;pointer-events:auto;flex:none}
+.btns button{padding:0;width:48px;height:48px;display:grid;place-items:center}
+.btns svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#snd.off .wave,#snd:not(.off) .mute{display:none}
+button{font:600 18px Fredoka,system-ui,sans-serif;color:#063552;background:#ffd23f;border:0;border-radius:999px;min-height:44px;min-width:44px;padding:0 18px;cursor:pointer;box-shadow:0 4px 0 #c99a10}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #c99a10}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button.light{background:rgba(255,255,255,.9);box-shadow:0 4px 0 rgba(0,0,0,.25)}
+#menu{position:fixed;inset:0;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));overflow:auto;background:rgba(5,45,80,.3)}
+#menu[hidden]{display:none}
+.card{max-width:460px;text-align:center;background:rgba(6,52,92,.82);border:3px solid rgba(255,255,255,.4);border-radius:30px;padding:26px 24px 28px}
+h1{font-size:46px;line-height:1.05;margin:0 0 12px;color:#ffd23f;text-shadow:0 3px 0 #b3540f}
+.card p{font-size:18px;line-height:1.4;margin:0 0 10px}
+.card small{display:block;font-size:15px;opacity:.85;margin-bottom:6px}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+#go{font-size:26px;padding:0 36px;min-height:62px}
+#banner{position:fixed;left:50%;top:32%;transform:translate(-50%,-50%) scale(.4);font-size:clamp(30px,8vw,64px);line-height:1.1;text-align:center;width:max-content;max-width:92vw;font-weight:700;color:#ffd23f;text-shadow:0 4px 0 #b3540f,0 0 24px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:transform .4s cubic-bezier(.3,1.6,.5,1),opacity .3s}
+#banner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.pop{position:fixed;font-size:36px;font-weight:700;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35);pointer-events:none;animation:up .9s ease-out forwards}
+.pop.gold{color:#ffd23f;font-size:44px}
+.pop.bad{color:#ff6b6b;font-size:44px}
+@keyframes up{from{transform:translate(-50%,-50%) scale(.6);opacity:1}to{transform:translate(-50%,-170%) scale(1.25);opacity:0}}
+#hint{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));max-width:calc(100% - 24px);text-align:center;width:max-content;left:50%;transform:translateX(-50%);font-size:17px;background:rgba(4,48,82,.6);padding:8px 18px;border-radius:22px;pointer-events:none;transition:opacity .6s}
+#err{position:fixed;inset:0;display:grid;place-items:center;font-size:20px;padding:20px;text-align:center}
+@media (max-width:520px){.pill b{font-size:26px}.pill em{font-size:15px}.pill svg{width:30px}.pill{padding:5px 12px 5px 8px;gap:7px}.btns button{width:44px;height:44px}.btns{gap:6px}#hint{font-size:14px}h1{font-size:38px}}
+@media (max-height:460px){.card{padding:14px 20px 16px;max-width:560px}h1{font-size:32px;margin-bottom:6px}.card p{font-size:16px;margin-bottom:6px}.card small{font-size:14px}.row{margin-top:8px}#go{min-height:52px;font-size:22px}.pill b{font-size:24px}.pill em{font-size:15px}.pill svg{width:30px}.pill{padding:4px 12px 4px 8px}}
+@media (prefers-reduced-motion:reduce){.pop{animation-duration:.01s}#banner{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<div class="hud">
+  <div class="score">
+    <div class="pill">
+      <svg viewBox="0 0 40 28" aria-hidden="true"><path d="M4 14 Q14 2 26 6 Q32 8 36 14 Q32 20 26 22 Q14 26 4 14Z" fill="#ff8a3d"/><path d="M6 14 L0 6 L1 14 L0 22Z" fill="#e5662a"/><circle cx="29" cy="12" r="2.6" fill="#fff"/><circle cx="29.6" cy="12" r="1.3" fill="#111"/></svg>
+      <div><b><span id="caught">0</span><em> von 150</em></b><span id="lvl">Fische · Stufe 1</span></div>
+    </div>
+    <div class="pill" id="ppill"><div><b id="score">0</b><span>Punkte</span></div></div>
+  </div>
+  <div class="btns">
+    <button class="light" id="fs" aria-label="Vollbild an oder aus" title="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="light" id="snd" aria-label="Ton an oder aus" title="Ton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/><path class="mute" d="M17 9l5 6M22 9l-5 6"/></svg></button>
+    <button class="light" id="pause" aria-label="Pause" title="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="3.6"/></svg></button>
+  </div>
+</div>
+
+<div id="banner"></div>
+<div id="hint" style="opacity:0">Bewege Finger oder Maus – das Netz folgt dir!</div>
+
+<div id="menu">
+  <div class="card">
+    <h1 id="mtitle">Fischfang im Meer</h1>
+    <p id="mtext">Die Fische schwimmen von oben herunter. Fang 150 Fische mit deinem Netz!</p>
+    <small><span id="ctl">Finger, Maus oder Pfeiltasten bewegen das Netz.</span><br>Goldfische geben 3 Punkte. Mit jeder Stufe werden die Fische schneller.<br>Vorsicht: Müll gibt 2 Minuspunkte – nicht fangen!</small>
+    <div class="row">
+      <button id="go">Los geht's!</button>
+      <button class="light" id="restart" hidden>Von vorne</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+{
+if (!window.THREE) {
+  document.body.insertAdjacentHTML('beforeend', '<div id="err">Das Spiel konnte nicht geladen werden. Bitte Seite neu laden.</div>');
+} else {
+const $ = id => document.getElementById(id);
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+if (TOUCH) $('ctl').textContent = 'Zieh deinen Finger über das Wasser – das Netz folgt dir.';
+const S = 0.85;          // Taucher-Größe
+const FLOOR = -9;        // Meeresboden
+const TAN = Math.tan(THREE.MathUtils.degToRad(25));
+const NET = new THREE.Vector3(1.35, 2.75, 0.35); // Netz relativ zum Taucher
+let halfW = 10, halfH = 9.6, camY = 0, top = 9.6, minNetY = -4.7, ESC_Y = -6, speedK = 1;
+
+// ---------- Grundaufbau ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+$('stage').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+
+{
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#62d6f2'); gr.addColorStop(0.5, '#1690c4'); gr.addColorStop(1, '#0a4a78');
+  x.fillStyle = gr; x.fillRect(0, 0, 4, 256);
+  scene.background = new THREE.CanvasTexture(c);
+}
+scene.fog = new THREE.Fog(0x1690c4, 20, 70);
+scene.add(new THREE.HemisphereLight(0xd8f6ff, 0x2a5a7a, 1.0));
+const sun = new THREE.DirectionalLight(0xffffff, 0.9); sun.position.set(4, 12, 8); scene.add(sun);
+
+const mat = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.6, metalness: 0 }, o));
+const mesh = (geo, m) => new THREE.Mesh(geo, m);
+const UP = new THREE.Vector3(0, 1, 0);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const rnd = (a, b) => a + Math.random() * (b - a);
+function limb(a, b, r, m) {
+  const d = b.clone().sub(a), len = d.length();
+  const me = mesh(new THREE.CapsuleGeometry(r, Math.max(len, 0.01), 4, 10), m);
+  me.position.copy(a).addScaledVector(d, 0.5);
+  me.quaternion.setFromUnitVectors(UP, d.normalize());
+  return me;
+}
+
+// ---------- Meeresboden ----------
+{
+  const geo = new THREE.PlaneGeometry(220, 80, 80, 30); geo.rotateX(-Math.PI / 2);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, Math.sin(x * 0.35) * 0.25 + Math.cos(z * 0.4 + x * 0.1) * 0.3); }
+  geo.computeVertexNormals();
+  const f = mesh(geo, mat(0xf0d28e, { roughness: 1 })); f.position.set(0, FLOOR, -25); scene.add(f);
+}
+
+// Seegras
+const weeds = [];
+function weed(x, z, n, color) {
+  const root = new THREE.Group(); root.position.set(x, FLOOR, z); scene.add(root);
+  const m = mat(color); let parent = root; const segs = [];
+  for (let i = 0; i < n; i++) {
+    const g = new THREE.Group(); g.position.y = i ? 0.7 : 0;
+    const leaf = mesh(new THREE.CapsuleGeometry(0.17, 0.5, 3, 8), m); leaf.position.y = 0.35; leaf.scale.z = 0.5;
+    g.add(leaf); parent.add(g); parent = g; segs.push(g);
+  }
+  weeds.push({ segs, ph: Math.random() * 6 });
+}
+const greens = [0x3fae5a, 0x2f8f4e, 0x6cc24a, 0x1f7a55];
+for (let i = 0; i < 34; i++) weed(rnd(-38, 38), rnd(-30, -3), 5 + (Math.random() * 7 | 0), greens[i % 4]);
+
+// Korallen, Steine, Seesterne
+function coral(x, z, color) {
+  const g = new THREE.Group(); g.position.set(x, FLOOR, z); const m = mat(color, { roughness: 0.8 });
+  const br = (a, b, r) => g.add(limb(V(...a), V(...b), r, m));
+  br([0, 0, 0], [0, 1.2, 0], 0.18); br([0, 0.6, 0], [0.5, 1.4, 0], 0.13); br([0, 0.8, 0], [-0.45, 1.6, 0.1], 0.13);
+  br([0, 1.2, 0], [0.15, 1.9, 0], 0.11); br([0.5, 1.4, 0], [0.75, 1.9, 0], 0.1); br([-0.45, 1.6, 0.1], [-0.6, 2.1, 0], 0.09);
+  g.rotation.y = Math.random() * 6; g.scale.setScalar(rnd(0.8, 1.7)); scene.add(g);
+}
+const coralCols = [0xff6f91, 0xff9f43, 0xc56cf0, 0xff5e57];
+for (let i = 0; i < 16; i++) coral(rnd(-34, 34), rnd(-26, -2), coralCols[i % 4]);
+for (let i = 0; i < 8; i++) {
+  const b = mesh(new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xf78fb3, { roughness: 0.9 }));
+  b.position.set(rnd(-30, 30), FLOOR, rnd(-24, -3)); b.scale.setScalar(rnd(0.6, 1.3)); scene.add(b);
+}
+for (let i = 0; i < 12; i++) {
+  const r = mesh(new THREE.DodecahedronGeometry(1, 0), mat(0x6a7f99, { flatShading: true, roughness: 1 }));
+  r.position.set(rnd(-36, 36), FLOOR + 0.2, rnd(-28, -2)); r.scale.set(rnd(0.8, 2.2), rnd(0.5, 1.2), rnd(0.8, 1.8)); r.rotation.y = Math.random() * 6; scene.add(r);
+}
+function starfish(x, z, color) {
+  const g = new THREE.Group(), m = mat(color, { roughness: 0.9 });
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; g.add(limb(V(0, 0, 0), V(Math.cos(a) * 0.7, 0, Math.sin(a) * 0.7), 0.16, m)); }
+  g.position.set(x, FLOOR + 0.35, z); g.rotation.y = Math.random() * 6; scene.add(g);
+}
+starfish(-5, 1, 0xff7a1a); starfish(6, 0, 0xff4f6d); starfish(1, -3, 0xffb020); starfish(-12, -2, 0xff4f6d); starfish(13, -1, 0xff7a1a);
+
+// Lichtstrahlen
+const rays = [];
+{
+  const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+  const x = c.getContext('2d'), id = x.createImageData(64, 256);
+  for (let j = 0; j < 256; j++) for (let i = 0; i < 64; i++) {
+    const k = (j * 64 + i) * 4, a = Math.sin(Math.PI * i / 63) ** 2 * (1 - j / 255) ** 1.5;
+    id.data[k] = id.data[k + 1] = id.data[k + 2] = 255; id.data[k + 3] = a * 150;
+  }
+  x.putImageData(id, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  for (let i = 0; i < 8; i++) {
+    const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.4, fog: false });
+    const p = mesh(new THREE.PlaneGeometry(rnd(2.5, 5), 44), m);
+    p.position.set(-28 + i * 8 + rnd(0, 3), 6, rnd(-24, -8)); p.rotation.z = rnd(0.2, 0.35);
+    scene.add(p); rays.push({ m: p, ph: Math.random() * 6 });
+  }
+}
+
+// Blasen
+const bubGeo = new THREE.SphereGeometry(1, 10, 8);
+const bubMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, roughness: 0.1, metalness: 0.1 });
+const bubbles = [];
+function bubble(x, y, z, r) {
+  let b = bubbles.find(b => !b.alive);
+  if (!b) { if (bubbles.length > 200) return; b = { m: mesh(bubGeo, bubMat) }; scene.add(b.m); bubbles.push(b); }
+  b.alive = true; b.m.visible = true; b.m.position.set(x, y, z); b.m.scale.setScalar(r);
+  b.v = rnd(0.8, 2) + r * 2; b.ph = Math.random() * 6;
+}
+
+// ---------- Schildkröten ----------
+const plateGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.08, 6);
+const turtles = [];
+function makeTurtle(o) {
+  const root = new THREE.Group(), dir = new THREE.Group(); root.add(dir);
+  const shellM = mat(0x8a7434, { flatShading: true }), spotM = mat(0x5e4b1f, { flatShading: true }), skinM = mat(0x92c46c), bellyM = mat(0xe6cf86);
+  const sc = V(1.45, 0.75, 1.15);
+  const shell = mesh(new THREE.SphereGeometry(1, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), shellM); shell.scale.copy(sc); dir.add(shell);
+  const belly = mesh(new THREE.SphereGeometry(1, 16, 8), bellyM); belly.scale.set(1.35, 0.18, 1.05); dir.add(belly);
+  for (const d of [[0, 1, 0], [0.6, 0.8, 0], [-0.6, 0.8, 0], [0, 0.75, 0.65], [0, 0.75, -0.65], [0.55, 0.55, 0.6], [-0.55, 0.55, 0.6], [0.55, 0.55, -0.6], [-0.55, 0.55, -0.6]]) {
+    const p = V(...d).normalize(), n = V(p.x / sc.x, p.y / sc.y, p.z / sc.z).normalize();
+    const pl = mesh(plateGeo, spotM); pl.position.copy(p.clone().multiply(sc)); pl.quaternion.setFromUnitVectors(UP, n); dir.add(pl);
+  }
+  dir.add(limb(V(1.1, 0.05, 0), V(1.55, 0.15, 0), 0.26, skinM));
+  const head = mesh(new THREE.SphereGeometry(0.45, 16, 12), skinM); head.position.set(1.8, 0.18, 0); head.scale.set(1.15, 0.9, 0.95); dir.add(head);
+  for (const s of [1, -1]) {
+    const w = mesh(new THREE.SphereGeometry(0.13, 10, 8), mat(0xffffff)); w.position.set(2.05, 0.33, 0.26 * s); dir.add(w);
+    const p = mesh(new THREE.SphereGeometry(0.075, 8, 6), mat(0x111111)); p.position.set(2.13, 0.35, 0.33 * s); dir.add(p);
+  }
+  const flips = [];
+  const fl = (x, z, len, sp) => {
+    const pv = new THREE.Group(); pv.position.set(x, -0.05, z); dir.add(pv);
+    const f = mesh(new THREE.SphereGeometry(1, 12, 8), skinM); f.scale.set(len * 0.38, 0.08, len);
+    f.position.set(-len * 0.25, 0, Math.sign(z) * len * 0.85); f.rotation.y = -Math.sign(z) * 0.5; pv.add(f);
+    flips.push({ pv, s: Math.sign(z), sp });
+  };
+  fl(0.7, 0.85, 1.0, 1); fl(0.7, -0.85, 1.0, 1); fl(-1.0, 0.7, 0.55, 0.6); fl(-1.0, -0.7, 0.55, 0.6);
+  const tail = mesh(new THREE.ConeGeometry(0.15, 0.45, 8), skinM); tail.rotation.z = Math.PI / 2; tail.position.set(-1.55, 0, 0); dir.add(tail);
+  root.rotation.x = 0.4; root.scale.setScalar(o.s);
+  root.position.set(rnd(-15, 15), o.y, o.z); scene.add(root);
+  const t = Object.assign({ root, dir, flips, d: Math.random() < 0.5 ? 1 : -1, ph: Math.random() * 6 }, o);
+  dir.rotation.y = t.d > 0 ? 0 : Math.PI;
+  turtles.push(t);
+}
+makeTurtle({ z: -12, s: 1.5, y: 2, speed: 1.3 });
+makeTurtle({ z: -20, s: 2.2, y: -2, speed: 1.0 });
+makeTurtle({ z: -7, s: 0.9, y: 5, speed: 1.8 });
+makeTurtle({ z: -30, s: 2.6, y: 5, speed: 0.8 });
+
+// ---------- Fische ----------
+const COLORS = [0xff8a3d, 0xffd23f, 0xff5fa2, 0x4fd1ff, 0x9b6bff, 0x3ee08f, 0xff5a5a];
+const sphere = new THREE.SphereGeometry(1, 18, 14);
+const tailGeo = new THREE.ConeGeometry(0.5, 0.75, 4); tailGeo.rotateZ(-Math.PI / 2); tailGeo.translate(-0.3, 0, 0); tailGeo.scale(1, 1, 0.3);
+const finGeo = new THREE.ConeGeometry(0.3, 0.5, 4); finGeo.scale(1, 1, 0.3);
+const eyeW = mat(0xffffff, { roughness: 0.3 }), eyeB = mat(0x111111, { roughness: 0.2 }), stripeM = mat(0xffffff, { roughness: 0.5 });
+const eyeWG = new THREE.SphereGeometry(0.18, 12, 10), eyeBG = new THREE.SphereGeometry(0.095, 10, 8);
+function makeFish(gold, size) {
+  const color = gold ? 0xffc928 : COLORS[Math.random() * COLORS.length | 0];
+  const m = gold ? mat(color, { metalness: 0.6, roughness: 0.25, emissive: 0x664400 }) : mat(color, { roughness: 0.45 });
+  const finM = mat(new THREE.Color(color).offsetHSL(0.03, 0, -0.12));
+  const g = new THREE.Group();
+  const round = Math.random() < 0.35;
+  const b = mesh(sphere, m); b.scale.set(round ? 0.85 : 1.05, round ? 0.75 : 0.58, 0.42); g.add(b);
+  if (!gold && Math.random() < 0.45) { const st = mesh(sphere, stripeM); st.scale.set(0.13, round ? 0.77 : 0.6, 0.44); st.position.x = 0.1; g.add(st); }
+  const tail = new THREE.Group(); tail.position.x = round ? -0.72 : -0.95; g.add(tail); tail.add(mesh(tailGeo, finM));
+  const fin = mesh(finGeo, finM); fin.position.set(-0.05, round ? 0.75 : 0.58, 0); fin.rotation.z = 0.5; g.add(fin);
+  const ex = round ? 0.48 : 0.6;
+  for (const s of [1, -1]) {
+    const w = mesh(eyeWG, eyeW); w.position.set(ex, 0.15, 0.3 * s); g.add(w);
+    const p = mesh(eyeBG, eyeB); p.position.set(ex + 0.07, 0.16, 0.42 * s); g.add(p);
+  }
+  const sz = size || (gold ? 0.68 : rnd(0.5, 0.75));
+  g.scale.setScalar(sz);
+  return { g, tail, m, gold, s: sz, value: gold ? 3 : 1, ph: Math.random() * 6 };
+}
+function heading(f, vx, vy, dt) {
+  const a = Math.atan2(vy, vx), k = Math.min(1, dt * 10);
+  if (f.ang === undefined) { f.ang = a; f.roll = vx < 0 ? Math.PI : 0; f.rollTo = f.roll; }
+  f.ang += (a - f.ang) * k;
+  if (vx > 0.4) f.rollTo = 0; else if (vx < -0.4) f.rollTo = Math.PI;
+  f.roll += (f.rollTo - f.roll) * Math.min(1, dt * 9);
+  f.g.rotation.set(f.roll, 0, f.ang, 'ZYX');
+}
+// Schwimmbahn: Wellen, Zickzack oder schräg quer durchs Bild
+const tri = p => Math.asin(Math.sin(p)) * 2 / Math.PI;
+function fold(x, L) { const m = (((x + L) % (4 * L)) + 4 * L) % (4 * L); return m < 2 * L ? m - L : 3 * L - m; }
+function fishX(f) {
+  const osc = f.kind === 'zig' ? tri(f.t * f.w1 + f.ph) : Math.sin(f.t * f.w1 + f.ph);
+  return fold(f.x0 + f.drift * f.t + osc * f.a1 + Math.sin(f.t * f.w2 + f.ph * 2) * f.a2, Math.max(2, halfW - 1));
+}
+
+// kleiner Fischschwarm im Hintergrund
+const school = { g: new THREE.Group(), list: [], d: 1, x: -20 };
+for (let i = 0; i < 9; i++) {
+  const f = makeFish(false, 0.32); f.off = V(rnd(-2, 2), rnd(-1.2, 1.2), rnd(-1, 1));
+  f.g.position.copy(f.off); school.g.add(f.g); school.list.push(f);
+}
+school.g.position.set(-20, 3, -15); scene.add(school.g);
+
+// ---------- Müll ----------
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  return new THREE.CanvasTexture(c);
+}
+function word(x, text, cx, cy, size) {
+  x.font = '900 ' + size + 'px "Arial Black", Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.lineWidth = size / 6; x.strokeStyle = 'rgba(0,0,0,.45)'; x.strokeText(text, cx, cy);
+  x.fillStyle = '#fff'; x.fillText(text, cx, cy);
+}
+const silver = mat(0xd3d8de, { metalness: 0.75, roughness: 0.3 });
+
+// Chipstüte: zerknitterte Folientüte mit Schweißnähten oben und unten
+const chipGeo = (() => {
+  const w = 0.95, h = 1.3, g = new THREE.BoxGeometry(w, h, 0.4, 10, 14, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), u = x / (w / 2), v = y / (h / 2), sgn = Math.sign(p.getZ(i));
+    const t = THREE.MathUtils.clamp((0.86 - Math.abs(v)) / 0.86, 0, 1);
+    const bulge = Math.sqrt(t) * (1 - 0.85 * u * u);
+    const crinkle = Math.sin(x * 11 + y * 5) * Math.cos(y * 9 - x * 4) * 0.035 * (0.3 + t);
+    p.setZ(i, sgn * (0.012 + 0.2 * bulge) + crinkle + Math.sin(y * 2.2) * 0.06);
+    p.setX(i, x * (1 - 0.07 * bulge));
+  }
+  g.computeVertexNormals(); return g;
+})();
+const chipMats = [['#f0483e', '#a8161b'], ['#2f8fe8', '#0d3f96'], ['#f5a623', '#d2600a']].map(([c1, c2]) => {
+  const tex = canvasTex(256, 352, (x, w, h) => {
+    const gr = x.createLinearGradient(0, 0, w, h); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+    x.fillStyle = gr; x.fillRect(0, 0, w, h);
+    x.fillStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.moveTo(0, h * 0.2); x.quadraticCurveTo(w * 0.5, h * 0.05, w, h * 0.22);
+    x.lineTo(w, h * 0.3); x.quadraticCurveTo(w * 0.5, h * 0.14, 0, h * 0.3); x.fill();
+    x.fillStyle = '#ffd95a'; x.strokeStyle = '#d99a1c'; x.lineWidth = 4;
+    for (const [cx, cy, r, a] of [[88, 252, 48, -0.4], [166, 268, 42, 0.5], [126, 222, 36, 0.1]]) { x.beginPath(); x.ellipse(cx, cy, r, r * 0.62, a, 0, 7); x.fill(); x.stroke(); }
+    word(x, 'CHIPS', w / 2, 140, 62);
+    for (const y of [0, h - 30]) {
+      x.fillStyle = '#d9dde2'; x.fillRect(0, y, w, 30); x.strokeStyle = 'rgba(0,0,0,.2)'; x.lineWidth = 2;
+      for (let i = 4; i < w; i += 8) { x.beginPath(); x.moveTo(i, y); x.lineTo(i, y + 30); x.stroke(); }
+    }
+  });
+  const face = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.35, roughness: 0.3 });
+  return [silver, silver, silver, silver, face, face];
+});
+
+// Getränkedose mit Delle
+const canGeo = (() => {
+  const g = new THREE.CylinderGeometry(0.3, 0.3, 0.85, 20, 8), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const d = 1 - 0.24 * Math.exp(-(((y - 0.08) / 0.16) ** 2)) * Math.max(0, Math.cos(Math.atan2(z, x) - 0.8));
+    p.setX(i, x * d); p.setZ(i, z * d);
+  }
+  g.computeVertexNormals(); return g;
+})();
+const labelTex = (bg, band, text) => canvasTex(256, 128, (x, w, h) => {
+  x.fillStyle = bg; x.fillRect(0, 0, w, h);
+  x.fillStyle = band; x.beginPath(); x.moveTo(0, h * 0.7); x.quadraticCurveTo(w * 0.25, h * 0.45, w * 0.5, h * 0.7); x.quadraticCurveTo(w * 0.75, h * 0.95, w, h * 0.7); x.lineTo(w, h); x.lineTo(0, h); x.fill();
+  word(x, text, w * 0.25, h * 0.42, 40); word(x, text, w * 0.75, h * 0.42, 40);
+});
+const canMats = [['#e0352b', '#ffffff', 'LIMO'], ['#1fa35a', '#ffe14a', 'SODA']].map(([a, b, t]) =>
+  [new THREE.MeshStandardMaterial({ map: labelTex(a, b, t), metalness: 0.6, roughness: 0.3 }), silver, silver]);
+
+// Plastikflasche
+const bottleGeo = new THREE.LatheGeometry([[0, -0.62], [0.2, -0.62], [0.27, -0.55], [0.27, -0.3], [0.245, -0.26], [0.27, -0.22], [0.27, 0.2], [0.24, 0.33], [0.13, 0.52], [0.1, 0.56], [0.1, 0.72]].map(([x, y]) => new THREE.Vector2(x, y)), 18);
+const petMat = new THREE.MeshStandardMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.5, roughness: 0.08, side: THREE.DoubleSide });
+const bottleLabel = new THREE.MeshStandardMaterial({ map: labelTex('#2a7de1', '#9fd4ff', 'WASSER'), roughness: 0.6 });
+
+// Plastiktüte
+const sackGeo = (() => {
+  const g = new THREE.SphereGeometry(1, 14, 12), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 1 + Math.sin(x * 7 + y * 4) * Math.cos(z * 6 - y * 5) * 0.12;
+    p.setXYZ(i, x * 0.55 * n, y * 0.7 * (y > 0 ? 0.85 : 1), z * 0.36 * n);
+  }
+  g.computeVertexNormals(); return g;
+})();
+const sackMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, roughness: 0.25, side: THREE.DoubleSide, depthWrite: false });
+
+// Becher mit Deckel und Strohhalm
+const cupMat = [new THREE.MeshStandardMaterial({ map: labelTex('#ffffff', '#e0352b', ''), roughness: 0.7 }), mat(0xffffff), mat(0xffffff)];
+
+const trashKinds = [
+  ...chipMats.map(m => () => ({ g: new THREE.Group().add(mesh(chipGeo, m)), flutter: true })),
+  ...canMats.map(m => () => {
+    const g = new THREE.Group(); g.add(mesh(canGeo, m));
+    const tab = mesh(new THREE.BoxGeometry(0.12, 0.02, 0.22), silver); tab.position.set(0, 0.435, 0.05); g.add(tab);
+    return { g };
+  }),
+  () => {
+    const g = new THREE.Group(); g.add(mesh(bottleGeo, petMat));
+    const l = mesh(new THREE.CylinderGeometry(0.275, 0.275, 0.34, 18, 1, true), bottleLabel); l.position.y = -0.02; g.add(l);
+    const cap = mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.09, 14), mat(0x2a7de1)); cap.position.y = 0.75; g.add(cap);
+    return { g };
+  },
+  () => {
+    const g = new THREE.Group(); g.add(mesh(sackGeo, sackMat));
+    for (const sx of [-0.2, 0.2]) { const h = mesh(new THREE.TorusGeometry(0.15, 0.035, 6, 12, Math.PI), sackMat); h.position.set(sx, 0.55, 0); g.add(h); }
+    return { g, flutter: true, billow: true };
+  },
+  () => {
+    const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(0.3, 0.21, 0.75, 18), cupMat));
+    const lid = mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.07, 18), mat(0xf2f2f2)); lid.position.y = 0.4; g.add(lid);
+    const straw = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.6, 8), mat(0xe0352b)); straw.position.set(0.08, 0.62, 0); straw.rotation.z = -0.25; g.add(straw);
+    return { g };
+  }
+];
+
+// ---------- Taucher ----------
+const diver = new THREE.Group(); diver.scale.setScalar(S); scene.add(diver);
+const suit = mat(0xe4473b), dark = mat(0x23293a), skin = mat(0xf3c29d), yellow = mat(0xffd23f), hairM = mat(0x6b3e1f);
+{
+  const torso = mesh(new THREE.CapsuleGeometry(0.55, 0.9, 6, 14), suit); torso.position.y = 0.05; torso.scale.z = 0.8; diver.add(torso);
+  const belt = mesh(new THREE.CylinderGeometry(0.57, 0.57, 0.14, 20), dark); belt.position.y = -0.35; belt.scale.z = 0.82; diver.add(belt);
+  const stripe = mesh(new THREE.CylinderGeometry(0.565, 0.565, 0.1, 20), yellow); stripe.position.y = 0.45; stripe.scale.z = 0.82; diver.add(stripe);
+  const tank = mesh(new THREE.CapsuleGeometry(0.3, 0.9, 6, 12), yellow); tank.position.set(0, 0.25, -0.55); diver.add(tank);
+}
+const head = new THREE.Group(); head.position.y = 1.35; diver.add(head);
+{
+  head.add(mesh(new THREE.SphereGeometry(0.5, 20, 16), skin));
+  head.add(mesh(new THREE.SphereGeometry(0.53, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), hairM));
+  const frame = mesh(new THREE.BoxGeometry(0.8, 0.36, 0.14), dark); frame.position.set(0, 0.08, 0.42); head.add(frame);
+  const glass = mesh(new THREE.BoxGeometry(0.68, 0.26, 0.05), new THREE.MeshStandardMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.45, roughness: 0.05 }));
+  glass.position.set(0, 0.08, 0.5); head.add(glass);
+  for (const s of [1, -1]) {
+    const w = mesh(new THREE.SphereGeometry(0.08, 10, 8), eyeW); w.position.set(0.15 * s, 0.08, 0.45); head.add(w);
+    const p = mesh(new THREE.SphereGeometry(0.045, 8, 6), eyeB); p.position.set(0.15 * s, 0.08, 0.52); head.add(p);
+    const ch = mesh(new THREE.SphereGeometry(0.1, 10, 8), mat(0xf59a9a)); ch.position.set(0.3 * s, -0.15, 0.36); ch.scale.z = 0.4; head.add(ch);
+  }
+  const mouth = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.14, 12), dark); mouth.rotation.x = Math.PI / 2; mouth.position.set(0, -0.2, 0.47); head.add(mouth);
+  head.add(limb(V(0.42, -0.05, 0.25), V(0.5, 0.75, 0.05), 0.06, yellow));
+}
+// rechter Arm hält das Netz
+const hand = V(1.05, 1.05, 0.3);
+diver.add(limb(V(0.5, 0.45, 0), V(0.95, 0.5, 0.2), 0.17, suit));
+diver.add(limb(V(0.95, 0.5, 0.2), hand, 0.15, suit));
+{ const h = mesh(new THREE.SphereGeometry(0.17, 12, 10), dark); h.position.copy(hand); diver.add(h); }
+// linker Arm paddelt
+const armL = new THREE.Group(); armL.position.set(-0.5, 0.45, 0); diver.add(armL);
+armL.add(limb(V(0, 0, 0), V(-0.45, -0.5, 0.15), 0.17, suit));
+armL.add(limb(V(-0.45, -0.5, 0.15), V(-0.4, -1.05, 0.25), 0.15, suit));
+{ const h = mesh(new THREE.SphereGeometry(0.17, 12, 10), dark); h.position.set(-0.4, -1.1, 0.25); armL.add(h); }
+// Beine mit Flossen
+const legs = [-1, 1].map(s => {
+  const pv = new THREE.Group(); pv.position.set(0.27 * s, -0.75, 0); diver.add(pv);
+  pv.add(limb(V(0, 0, 0), V(0.05 * s, -1.0, 0), 0.2, suit));
+  const flip = mesh(sphere, yellow); flip.scale.set(0.3, 0.65, 0.09); flip.position.set(0.06 * s, -1.6, 0.12); flip.rotation.x = -0.35; pv.add(flip);
+  return pv;
+});
+// Netz
+const netG = new THREE.Group(); netG.position.copy(NET); netG.rotation.x = 0.6; diver.add(netG);
+const ring = mesh(new THREE.TorusGeometry(1.15, 0.09, 10, 40), mat(0xff7a1a, { roughness: 0.4 })); ring.rotation.x = Math.PI / 2; netG.add(ring);
+{
+  const bagGeo = new THREE.ConeGeometry(1.12, 1.6, 14, 4, true); bagGeo.rotateX(Math.PI); bagGeo.translate(0, -0.8, 0);
+  netG.add(mesh(bagGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.75 })));
+  netG.add(mesh(bagGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false })));
+}
+diver.add(limb(hand, V(NET.x + 1.15, NET.y, NET.z), 0.07, mat(0xb07a3c)));
+
+// ---------- Spielzustand ----------
+const TOTAL = 150;
+let score = 0, caught = 0, best = 0, level = 1, playing = false, won = false, soundOn = true;
+let recordShown = false, trashWarned = false, hinted = false;
+try { best = +localStorage.getItem('fischfang-rekord') || 0; } catch (e) {}
+let bestAtStart = best;
+const fish = [], trash = [];
+const target = V(0, -1, 0), cur = V(0, -1, 0), netPos = V(), tmp = V();
+let spawnT = 0.5, trashT = 7, diverBubT = 1;
+const keys = {};
+
+function hud() { $('caught').textContent = caught; $('score').textContent = score; $('lvl').textContent = 'Fische · Stufe ' + level; }
+let noteTO = 0;
+function note(text, sec) {
+  const h = $('hint'); h.textContent = text; h.style.opacity = 1;
+  clearTimeout(noteTO); noteTO = setTimeout(() => { h.style.opacity = 0; }, sec * 1000);
+}
+
+// Ton
+let ac = null;
+function tone(f, d = 0.18, type = 'triangle', vol = 0.16, when = 0, slide = 1.5) {
+  if (!ac || !soundOn) return;
+  const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * slide, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.05);
+}
+
+function pop(text, wp, cls) {
+  const v = wp.clone().project(camera), d = document.createElement('div');
+  d.className = 'pop ' + (cls || ''); d.textContent = text;
+  d.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; d.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
+  document.body.appendChild(d); setTimeout(() => d.remove(), 950);
+}
+let bannerT = 0;
+function banner(text) { const b = $('banner'); b.textContent = text; b.classList.add('on'); bannerT = 1.8; }
+const cheers = ['Super!', 'Toll gemacht!', 'Wow!', 'Klasse!', 'Spitze!'];
+
+function saveBest() {
+  if (score <= best) return;
+  best = score; try { localStorage.setItem('fischfang-rekord', best); } catch (e) {}
+}
+function onCatch(f) {
+  const prevLevel = level;
+  caught++; score += f.value; level = 1 + Math.min(9, Math.floor(caught / 15));
+  netJiggle = 1;
+  pop('+' + f.value, netPos, f.gold ? 'gold' : '');
+  for (let i = 0; i < (f.gold ? 14 : 6); i++) bubble(netPos.x + rnd(-0.6, 0.6), netPos.y + rnd(-0.3, 0.3), netPos.z + rnd(-0.3, 0.3), rnd(0.06, 0.16));
+  if (f.gold) [784, 988, 1175].forEach((n, i) => tone(n, 0.2, 'triangle', 0.15, i * 0.07));
+  else tone(520 + (caught % 10) * 45, 0.16);
+  saveBest();
+  if (caught >= TOTAL) win();
+  else if (level > prevLevel) {
+    banner('Stufe ' + level + ' – jetzt schneller!');
+    [392, 523, 659, 784].forEach((n, i) => tone(n, 0.22, 'square', 0.08, 0.15 + i * 0.1));
+  } else if (caught % 10 === 0) {
+    banner(cheers[Math.random() * cheers.length | 0] + ' ' + caught + ' Fische!');
+    [523, 659, 784, 1046].forEach((n, i) => tone(n, 0.25, 'square', 0.08, 0.15 + i * 0.11));
+  } else if (!recordShown && bestAtStart > 0 && score > bestAtStart) { recordShown = true; banner('Neuer Rekord!'); }
+  hud();
+}
+function onTrash(t) {
+  score = Math.max(0, score - 2);
+  netJiggle = 1;
+  pop('−2', netPos, 'bad');
+  tone(220, 0.35, 'sawtooth', 0.1, 0, 0.5);
+  t.mode = 'toss'; t.ct = 0; t.vx = (Math.random() < 0.5 ? -1 : 1) * rnd(3, 5); t.vy = 6;
+  $('ppill').classList.add('bad'); setTimeout(() => $('ppill').classList.remove('bad'), 500);
+  hud();
+}
+function win() {
+  playing = false; won = true;
+  banner('Geschafft!');
+  [523, 659, 784, 1046, 1318, 1568].forEach((n, i) => tone(n, 0.3, 'square', 0.08, i * 0.12));
+  for (let i = 0; i < 60; i++) bubble(rnd(-halfW, halfW), rnd(FLOOR, camY), rnd(-1, 1), rnd(0.08, 0.25));
+  setTimeout(() => showMenu('Geschafft!', 'Du hast alle ' + TOTAL + ' Fische gefangen! Punkte: ' + score + ' · Rekord: ' + best, 'Nochmal spielen', false), 1500);
+}
+
+function spawnFish() {
+  const f = makeFish(Math.random() < 0.12), wig = 1 + (level - 1) * 0.05, r = Math.random();
+  f.kind = r < 0.38 ? 'wave' : r < 0.72 ? 'zig' : 'drift';
+  f.t = 0; f.x0 = rnd(-1, 1) * (halfW - 2); f.y = top + 1.5;
+  f.a1 = (f.kind === 'drift' ? rnd(0.5, 1.2) : rnd(1.4, 3.2)) * wig;
+  f.w1 = (f.kind === 'zig' ? rnd(1.2, 2.2) : rnd(0.8, 1.6)) * wig;
+  f.a2 = rnd(0.15, 0.6); f.w2 = rnd(2.2, 3.6); f.w3 = rnd(1, 2.2);
+  f.drift = f.kind === 'drift' ? rnd(1.3, 2.8) * (Math.random() < 0.5 ? -1 : 1) : rnd(-0.4, 0.4);
+  f.vy = -(1.3 + Math.random() * 0.6 + (level - 1) * 0.27) * speedK; if (f.gold) f.vy *= 1.15;
+  f.x = fishX(f);
+  f.mode = 'fall'; f.g.position.set(f.x, f.y, 0.3);
+  scene.add(f.g); fish.push(f);
+}
+
+function spawnTrash() {
+  const k = trashKinds[Math.random() * trashKinds.length | 0](), g = k.g;
+  const t = Object.assign(k, { s: rnd(0.9, 1.1), x0: rnd(-1, 1) * (halfW - 2.5), y: top + 1.5, ph: Math.random() * 6, mode: 'fall',
+    amp: k.flutter ? rnd(0.9, 1.9) : rnd(0.2, 0.8), freq: k.flutter ? rnd(0.9, 1.5) : rnd(0.4, 0.9),
+    vy: -(1.1 + Math.random() * 0.4 + (level - 1) * 0.14) * (k.flutter ? 0.75 : 1) * speedK,
+    spin: rnd(0.6, 1.5) * (Math.random() < 0.5 ? -1 : 1), tilt: rnd(-0.5, 0.5) });
+  t.x = t.x0; g.scale.setScalar(t.s); g.position.set(t.x, t.y, 0.3); if (!k.flutter) g.rotation.z = Math.random() * 6;
+  scene.add(g); trash.push(t);
+  if (!trashWarned) { trashWarned = true; banner('Achtung, Müll! Nicht fangen!'); }
+}
+
+// ---------- Steuerung ----------
+function toWorld(cx, cy) {
+  const r = renderer.domElement.getBoundingClientRect();
+  return [((cx - r.left) / r.width * 2 - 1) * halfW, camY - ((cy - r.top) / r.height * 2 - 1) * halfH];
+}
+function aim(e) {
+  if (!playing) return;
+  const [x, y] = toWorld(e.clientX, e.clientY);
+  target.set(x, y + (e.pointerType === 'touch' ? 1.2 : 0), 0);
+}
+renderer.domElement.addEventListener('pointermove', aim);
+renderer.domElement.addEventListener('pointerdown', aim);
+addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if (e.key === 'Escape' || e.key.toLowerCase() === 'p') { playing ? pauseGame() : go(); }
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+function startGame() {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  ac?.resume?.();
+  playing = true; $('menu').hidden = true;
+  if (!hinted) { hinted = true; note(TOUCH ? 'Zieh deinen Finger – das Netz folgt dir!' : 'Bewege Maus oder Pfeiltasten – das Netz folgt dir!', 5); }
+}
+function showMenu(title, text, btn, canRestart) {
+  $('mtitle').textContent = title; $('mtext').textContent = text; $('go').textContent = btn;
+  $('restart').hidden = !canRestart; $('menu').hidden = false;
+}
+function pauseGame() {
+  if (won) return;
+  playing = false;
+  showMenu('Pause', caught + ' von ' + TOTAL + ' Fischen gefangen. Punkte: ' + score + ' · Rekord: ' + best, 'Weiter', caught > 0 || score > 0);
+}
+function restart() {
+  score = 0; caught = 0; level = 1; won = false; recordShown = false; bestAtStart = best; spawnT = 0.5; trashT = 7;
+  for (const f of fish) scene.remove(f.g); fish.length = 0;
+  for (const t of trash) scene.remove(t.g); trash.length = 0;
+  hud(); startGame();
+}
+function go() { won ? restart() : startGame(); }
+$('go').addEventListener('click', go);
+$('pause').addEventListener('click', () => playing ? pauseGame() : go());
+$('restart').addEventListener('click', restart);
+$('snd').addEventListener('click', () => {
+  soundOn = !soundOn; $('snd').classList.toggle('off', !soundOn);
+  if (soundOn && !ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+});
+
+// Vollbild
+{
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  const isFs = () => document.fullscreenElement || document.webkitFullscreenElement;
+  if (!req || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('fs').hidden = true;
+  $('fs').addEventListener('click', async () => {
+    try {
+      if (isFs()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else await req.call(el);
+    } catch (e) { note('Vollbild geht hier leider nicht.', 3); }
+  });
+}
+
+// ---------- Größe ----------
+function resize() {
+  const w = innerWidth, h = innerHeight, a = w / h;
+  renderer.setSize(w, h); camera.aspect = a;
+  const dist = Math.max(9.6 / TAN, 7.2 / (TAN * a));
+  halfH = TAN * dist; halfW = halfH * a; camY = Math.max(0, halfH - 10.5); top = camY + halfH;
+  camera.position.set(0, camY, dist); camera.lookAt(0, camY, 0); camera.updateProjectionMatrix();
+  scene.fog.near = dist + 2; scene.fog.far = dist + 55;
+  minNetY = FLOOR + 5.0 * S; ESC_Y = minNetY - 1.3; speedK = (top - ESC_Y) / 15.6;
+}
+addEventListener('resize', resize); resize();
+
+// ---------- Spielschleife ----------
+let last = performance.now(), time = 0, netJiggle = 0;
+function update(dt) {
+  time += dt;
+  for (const w of weeds) w.segs.forEach((g, i) => { g.rotation.z = Math.sin(time * 1.3 + w.ph + i * 0.5) * 0.1; g.rotation.x = Math.sin(time * 0.9 + w.ph + i * 0.4) * 0.05; });
+  for (const r of rays) r.m.material.opacity = 0.32 + Math.sin(time * 0.6 + r.ph) * 0.14;
+
+  for (const t of turtles) {
+    const lim = (camera.position.z - t.z) * TAN * camera.aspect + 3 * t.s;
+    if (t.root.position.x > lim && t.d > 0) t.d = -1;
+    if (t.root.position.x < -lim && t.d < 0) t.d = 1;
+    const goal = t.d > 0 ? 0 : Math.PI;
+    t.dir.rotation.y += (goal - t.dir.rotation.y) * Math.min(1, dt * 1.2);
+    const fwd = Math.cos(t.dir.rotation.y);
+    t.root.position.x += fwd * t.speed * dt;
+    t.root.position.y = t.y + Math.sin(time * 0.5 + t.ph) * 0.6;
+    for (const f of t.flips) f.pv.rotation.x = f.s * Math.sin(time * 2.2 * t.speed + t.ph) * 0.6 * f.sp;
+  }
+
+  {
+    const lim = (camera.position.z + 15) * TAN * camera.aspect + 4;
+    school.x += school.d * 2.2 * dt;
+    if (school.x > lim) { school.x = -lim; school.g.position.y = rnd(-2, 6); }
+    school.g.position.x = school.x;
+    school.list.forEach((f, i) => {
+      f.g.position.y = f.off.y + Math.sin(time * 1.5 + i) * 0.25;
+      f.tail.rotation.y = Math.sin(time * 12 + i) * 0.5;
+    });
+  }
+
+  if (Math.random() < dt * 3) bubble(rnd(-30, 30), FLOOR + 0.3, rnd(-22, -2), rnd(0.08, 0.2));
+  for (const b of bubbles) {
+    if (!b.alive) continue;
+    b.m.position.y += b.v * dt; b.m.position.x += Math.sin(time * 3 + b.ph) * dt * 0.3;
+    if (b.m.position.y > top + 3) { b.alive = false; b.m.visible = false; }
+  }
+
+  // Taucher
+  if (playing) {
+    const kx = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0);
+    const ky = (keys.arrowup || keys.w ? 1 : 0) - (keys.arrowdown || keys.s ? 1 : 0);
+    target.x += kx * 11 * dt; target.y += ky * 11 * dt;
+  }
+  target.x = THREE.MathUtils.clamp(target.x, -halfW + 1.2, halfW - 1.2);
+  target.y = THREE.MathUtils.clamp(target.y, minNetY, top - 1.2);
+  const k = 1 - Math.exp(-dt * 9), px = cur.x;
+  cur.x += (target.x - cur.x) * k; cur.y += (target.y - cur.y) * k;
+  const vx = dt > 0 ? (cur.x - px) / dt : 0;
+  diver.position.set(cur.x - NET.x * S, cur.y - NET.y * S + Math.sin(time * 2) * 0.06, 0);
+  diver.rotation.z += (THREE.MathUtils.clamp(-vx * 0.02, -0.15, 0.15) - diver.rotation.z) * k;
+  diver.rotation.y = Math.sin(time * 0.7) * 0.12;
+  legs[0].rotation.x = Math.sin(time * 5) * 0.4; legs[1].rotation.x = -legs[0].rotation.x;
+  armL.rotation.z = -0.15 + Math.sin(time * 3) * 0.25;
+  netJiggle = Math.max(0, netJiggle - dt * 3);
+  netG.scale.setScalar(1 + Math.sin(netJiggle * 14) * 0.08 * netJiggle);
+  netG.getWorldPosition(netPos);
+  diverBubT -= dt;
+  if (diverBubT < 0) {
+    diverBubT = rnd(1.2, 2.2);
+    for (let i = 0; i < 3; i++) { head.localToWorld(tmp.set(0.1, -0.15, 0.55)); bubble(tmp.x + rnd(-0.1, 0.1), tmp.y + i * 0.25, tmp.z, rnd(0.07, 0.13)); }
+  }
+
+  // Fische
+  if (playing) {
+    spawnT -= dt;
+    if (spawnT <= 0) { spawnFish(); spawnT = Math.max(0.55, 1.9 - level * 0.15) * rnd(0.7, 1.3); }
+  }
+  const R = 1.15 * S + 0.45;
+  if (playing) {
+    trashT -= dt;
+    if (trashT <= 0) { spawnTrash(); trashT = Math.max(2.2, 5.5 - level * 0.3) * rnd(0.7, 1.3); }
+  }
+  for (let i = trash.length - 1; i >= 0; i--) {
+    const t = trash[i];
+    if (t.mode === 'toss') {
+      t.ct += dt; t.vy -= 14 * dt; t.x += t.vx * dt; t.y += t.vy * dt; t.g.rotation.z += 12 * dt;
+      t.g.position.set(t.x, t.y, 0.3); t.g.scale.setScalar(t.s * Math.max(0.01, 1 - t.ct / 0.8));
+      if (t.ct > 0.8) { scene.remove(t.g); trash.splice(i, 1); }
+      continue;
+    }
+    if (!playing) continue;
+    t.y += t.vy * dt; t.x = t.x0 + Math.sin(time * t.freq + t.ph) * t.amp;
+    if (t.flutter) { // Tüten flattern und schaukeln
+      const w = time * t.freq + t.ph;
+      t.g.rotation.set(Math.sin(w * 1.3) * 0.35, Math.sin(w * 0.8) * 0.9, t.tilt + Math.cos(w) * 0.55);
+    } else { t.g.rotation.z += t.spin * dt; t.g.rotation.x += t.spin * 0.6 * dt; }
+    t.g.position.set(t.x, t.y, 0.3);
+    const fade = t.s * THREE.MathUtils.clamp((t.y - FLOOR - 0.4) / 1.2, 0.01, 1), bw = t.billow ? Math.sin(time * 3 + t.ph) * 0.1 : 0;
+    t.g.scale.set(fade * (1 + bw), fade * (1 - bw), fade);
+    if (t.y < FLOOR + 0.4) { scene.remove(t.g); trash.splice(i, 1); continue; }
+    const dx = t.x - netPos.x, dy = t.y - netPos.y, r2 = R - 0.25;
+    if (dx * dx + dy * dy < r2 * r2) onTrash(t);
+  }
+  for (let i = fish.length - 1; i >= 0; i--) {
+    const f = fish[i];
+    f.tail.rotation.y = Math.sin(time * (f.mode === 'caught' ? 30 : 12) + f.ph) * 0.5;
+    if (f.gold) f.m.emissiveIntensity = 0.6 + Math.sin(time * 6) * 0.4;
+    if (f.mode === 'caught') {
+      f.ct += dt; const q = Math.min(1, f.ct / 0.45);
+      f.g.position.lerp(tmp.set(netPos.x, netPos.y - 0.35, netPos.z), 0.25);
+      f.g.scale.setScalar(f.s * (1 - q * 0.85));
+      if (q >= 1) { scene.remove(f.g); fish.splice(i, 1); }
+      continue;
+    }
+    if (!playing) continue;
+    let vx, vy;
+    if (f.mode === 'fall') {
+      f.t += dt;
+      vy = f.vy * (1 + 0.35 * Math.sin(f.t * f.w3 + f.ph));
+      f.y += vy * dt;
+      const nx = fishX(f); vx = dt > 0 ? (nx - f.x) / dt : 0; f.x = nx;
+      if (f.y < ESC_Y) { f.mode = 'escape'; f.vx = THREE.MathUtils.clamp(vx, -5, 5); f.evy = vy; f.facing = f.x > 0 ? 1 : -1; }
+    } else {
+      f.vx = THREE.MathUtils.clamp(f.vx + f.facing * 7 * dt, -5, 5);
+      f.evy *= 1 - Math.min(1, 2.5 * dt);
+      f.x += f.vx * dt; f.y += f.evy * dt;
+      vx = f.vx; vy = f.evy;
+      if (Math.abs(f.x) > halfW + 3) { scene.remove(f.g); fish.splice(i, 1); continue; }
+    }
+    heading(f, vx, vy, dt);
+    f.g.position.set(f.x, f.y, 0.3);
+    const dx = f.x - netPos.x, dy = f.y - netPos.y;
+    if (dx * dx + dy * dy < R * R) { f.mode = 'caught'; f.ct = 0; onCatch(f); }
+  }
+
+  if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').classList.remove('on'); }
+}
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  update(dt);
+  renderer.render(scene, camera);
+}
+
+// Zustand bei Neuladen behalten
+window.claude?.hot?.snapshot?.(() => ({ score, caught }));
+function boot(d) {
+  caught = (d && d.caught) | 0; score = (d && d.score) | 0;
+  if (caught >= TOTAL) { caught = 0; score = 0; }
+  level = 1 + Math.min(9, Math.floor(caught / 15));
+  hud();
+  if (caught > 0 || score > 0) pauseGame();
+  requestAnimationFrame(loop);
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+}
+}
+</script>
+</body>
+</html>

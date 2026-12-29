@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Messer-Salto</title>
+<meta name="claude:search" content="Ein 3D-Geschicklichkeitsspiel auf Deutsch mit nur einer Taste: Bei jedem Tippen macht ein Messer einen Salto nach vorn und zerschneidet bunte Blockstapel, Obst, Torten, Chipstüten und Luftballons. Es springt von Hausdach zu Hausdach: Wer auf die Straße fällt, hat verloren. Nur die Klinge schneidet, der Griff prallt ab. Rosa Stacheln, Stachelkugeln und rollende Stachelwalzen sind tabu. Am Ende steckt das Messer in einer Bonuswand: mal 2 bis mal 50. Das Feld BONUS führt in eine Goldrunde mit Goldbarren, Münzen und einem Diamanten. Mit Three.js.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#2f86f0;font-family:Fredoka,system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0;cursor:pointer}
+canvas{display:block}
+.hud{position:fixed;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.stats{display:flex;gap:8px;flex-wrap:wrap;flex:1}
+.pill{background:rgba(12,34,84,.62);border:2px solid rgba(255,255,255,.35);border-radius:20px;padding:6px 14px}
+.pill b{font-size:26px;line-height:1.05;display:block;white-space:nowrap}
+.pill span{font-size:14px;opacity:.9;display:block;white-space:nowrap}
+#where{flex:1 1 130px;max-width:280px}
+.track{height:10px;border-radius:99px;background:rgba(255,255,255,.25);margin-top:5px;overflow:hidden}
+#bar{height:100%;width:0;background:#ffd23f;border-radius:99px}
+.btns{display:flex;gap:8px;pointer-events:auto;flex:none}
+button{font:600 18px Fredoka,system-ui,sans-serif;color:#2b1d0e;background:#ffd23f;border:0;border-radius:999px;min-height:44px;min-width:44px;padding:0 18px;cursor:pointer;box-shadow:0 4px 0 #c99a10}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #c99a10}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button.light{background:rgba(255,255,255,.92);box-shadow:0 4px 0 rgba(0,0,0,.25)}
+button:disabled{opacity:.5;cursor:default}
+.btns button{padding:0;width:48px;height:48px;display:grid;place-items:center}
+button svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+#snd.off .wave,#snd:not(.off) .mute{display:none}
+#menu{position:fixed;inset:0;display:flex;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:rgba(12,34,84,.28);overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+.card{margin:auto;max-width:540px;text-align:center;background:rgba(14,40,96,.93);border:3px solid rgba(255,255,255,.4);border-radius:30px;padding:22px 22px 26px}
+h1{font-size:42px;line-height:1.05;margin:0 0 10px;color:#ffd23f;text-shadow:0 3px 0 #b3540f}
+.card p{font-size:18px;line-height:1.4;margin:0 0 6px;white-space:pre-line}
+#knives{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px 0 2px}
+#knives button{font-size:15px;min-height:44px;padding:0 14px;background:rgba(255,255,255,.9);box-shadow:none;border:3px solid transparent}
+#knives button.on{border-color:#ffd23f;background:#fff}
+#go{font-size:24px;padding:0 32px;min-height:60px;margin-top:12px}
+#banner{position:fixed;left:50%;top:24%;transform:translate(-50%,-50%) scale(.4);font-size:clamp(24px,7vw,56px);font-weight:700;color:#ffd23f;text-shadow:0 4px 0 #b3540f,0 0 24px rgba(0,0,0,.4);opacity:0;pointer-events:none;text-align:center;width:94vw;transition:transform .4s cubic-bezier(.3,1.6,.5,1),opacity .3s}
+#banner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#hint{position:fixed;left:0;right:0;bottom:calc(9% + env(safe-area-inset-bottom));text-align:center;font-size:22px;font-weight:600;text-shadow:0 2px 0 rgba(0,0,0,.35);pointer-events:none;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.pop{position:fixed;font-size:30px;font-weight:700;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.45);pointer-events:none;white-space:nowrap;animation:up .9s ease-out forwards}
+.pop.gold{color:#ffd23f;font-size:36px}.pop.bad{color:#ff8ac4;font-size:40px}
+@keyframes up{from{transform:translate(-50%,-50%) scale(.6);opacity:1}to{transform:translate(-50%,-190%) scale(1.2);opacity:0}}
+#err{position:fixed;inset:0;display:grid;place-items:center;font-size:20px;padding:20px;text-align:center}
+@media (max-width:600px){.pill b{font-size:19px}.pill span{font-size:14px}.pill{padding:5px 10px}.btns button{width:44px;height:44px}.btns{gap:5px}h1{font-size:32px}.card{padding:16px 14px 18px}.card p{font-size:16px;line-height:1.35}#knives{gap:6px}#knives button{font-size:14px;padding:0 10px}#go{min-height:54px}}
+@media (max-height:560px){.card{max-width:780px;padding:12px 20px 14px;border-radius:24px}h1{font-size:30px;margin-bottom:6px}.card p{font-size:15px;line-height:1.3}#knives{margin-top:8px}#knives button{font-size:14px;padding:0 12px}#go{min-height:50px;font-size:22px;margin-top:8px}}
+@media (prefers-reduced-motion:reduce){.pop{animation-duration:.01s}#banner{transition:none}#hint{animation:none}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<div class="hud">
+  <div class="stats">
+    <div class="pill"><b id="pts">0</b><span>Münzen</span></div>
+    <div class="pill" id="where"><b id="lvl">Level 1</b><div class="track"><div id="bar"></div></div></div>
+    <div class="pill"><b id="total">0</b><span>Gesamt</span></div>
+  </div>
+  <div class="btns">
+    <button class="light" id="fs" aria-label="Vollbild umschalten" title="Vollbild"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="light" id="snd" aria-label="Ton an oder aus" title="Ton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/><path class="mute" d="M17 9l5 6M22 9l-5 6"/></svg></button>
+    <button class="light" id="pause" aria-label="Pause" title="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="3.6"/></svg></button>
+  </div>
+</div>
+<div id="banner"></div>
+<div id="hint" hidden>Tippen: Salto!</div>
+
+<div id="menu">
+  <div class="card">
+    <h1 id="mtitle">Messer-Salto</h1>
+    <p id="mtext">Tippe auf den Bildschirm oder drücke die Leertaste: Bei jedem Tippen macht das Messer einen Salto nach vorn. Tippst du schnell hintereinander, fliegt es höher und weiter.
+
+Die Klinge zerschneidet alles, was sie berührt. Triffst du etwas mit dem Griff, springt das Messer zurück nach oben.
+Spring von Dach zu Dach und fall nicht auf die Straße! Berühre niemals die rosa Stacheln – auch nicht die Stachelwalzen, die hin und her rollen.
+Am Ziel wartet die Bonuswand: mal 2 bis mal 50. Das Feld BONUS führt in die Goldrunde.</p>
+    <div id="knives" aria-label="Messer wählen"></div>
+    <button id="go">Los geht's!</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+{
+if (!window.THREE) {
+  document.body.insertAdjacentHTML('beforeend', '<div id="err">Das Spiel konnte nicht geladen werden. Bitte lade die Seite neu.</div>');
+} else {
+const $ = id => document.getElementById(id);
+const touchy = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; // a phone or tablet: talk about tapping, not about keys
+if (!touchy) $('hint').textContent = 'Tippen oder Leertaste: Salto!';
+else $('mtext').textContent = $('mtext').textContent.replace('Tippe auf den Bildschirm oder drücke die Leertaste: ', 'Tippe auf den Bildschirm: ');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+$('stage').appendChild(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(45, 1, 0.5, 300);
+scene.background = new THREE.Color(0x2f86f0); scene.fog = new THREE.Fog(0x2f86f0, 19, 50); // far houses fade into the blue, so the things in front stand out
+scene.add(new THREE.HemisphereLight(0xffffff, 0x4466aa, 0.95)); { const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(-4, 10, 12); scene.add(sun); }
+
+// ---------- helpers ----------
+const clamp = THREE.MathUtils.clamp, TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0];
+const P = (x, y, z) => new THREE.Vector3(x, y, z);
+const portrait = () => innerWidth / innerHeight < 0.8;
+const mats = new Map();
+const M = (c, o) => { const key = o ? c + JSON.stringify(o) : c; let m = mats.get(key); if (!m) { m = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.6 }, o)); mats.set(key, m); } return m; };
+const put = (p, geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, typeof m === 'number' ? M(m) : m); o.position.set(x, y, z); p.add(o); return o; };
+const grp = (p, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); if (p) p.add(g); return g; };
+const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), C = (a, b, h, s = 16) => new THREE.CylinderGeometry(a, b, h, s), S = (r, w = 16, h = 12) => new THREE.SphereGeometry(r, w, h), K = (r, h, s = 4) => new THREE.ConeGeometry(r, h, s);
+function seeded(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const labels = new Map(), CLOUD = new THREE.MeshBasicMaterial({ color: 0x8fc4ff, fog: false });
+function label(text) {
+  if (labels.has(text)) return labels.get(text);
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+  x.font = '900 96px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 12; x.strokeStyle = 'rgba(0,0,0,.45)'; x.strokeText(text, 128, 70, 236); x.fillStyle = '#fff'; x.fillText(text, 128, 70, 236);
+  const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true }); labels.set(text, m); return m;
+}
+const dispose = o => o.traverse(c => { if (c.geometry) c.geometry.dispose(); });
+
+// ---------- painted surfaces: house fronts, doors, railings, crisp bags ----------
+const WALLS = ['#eadfc8', '#d9916c', '#cfd5dd', '#f1d27e', '#b4d2bf', '#b9674a', '#e7b7a0'], WALLHEX = WALLS.map(c => parseInt(c.slice(1), 16));
+const paintedMats = new Map();
+function painted(key, w, h, draw, opts) { // a material with a picture drawn on a canvas; made once and kept
+  let m = paintedMats.get(key);
+  if (!m) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+    const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 4;
+    m = new THREE.MeshStandardMaterial(Object.assign({ map: tx, roughness: 0.85, color: 0xa4a4a4 }, opts)); // a little darker, the lamps are bright paintedMats.set(key, m);
+  }
+  return m;
+}
+function wallPaint(x, w, h, ci, R) { // plaster, or bricks for the two red tones
+  x.fillStyle = WALLS[ci]; x.fillRect(0, 0, w, h);
+  if (ci === 1 || ci === 5) {
+    x.fillStyle = 'rgba(70,25,12,.2)';
+    for (let y = 0; y < h; y += 8) { x.fillRect(0, y, w, 1); for (let bx = (y / 8 % 2) * 8; bx < w; bx += 16) x.fillRect(bx, y, 1, 8); }
+  } else for (let i = 0; i < w * h / 600; i++) { x.fillStyle = R() < 0.5 ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.05)'; x.fillRect(R() * w, R() * h, 6 + R() * 16, 2 + R() * 3); }
+}
+function windowAt(x, px, py, w, h, R) { // a window with frame, glass, curtains, glazing bars and a sill
+  x.fillStyle = '#f6f4ee'; x.fillRect(px - 5, py - 5, w + 10, h + 10);
+  x.fillStyle = R() < 0.3 ? '#93b6d8' : '#5f84ad'; x.fillRect(px, py, w, h);
+  x.fillStyle = 'rgba(255,255,255,.3)'; x.beginPath(); x.moveTo(px, py + h * 0.55); x.lineTo(px + w * 0.6, py); x.lineTo(px + w, py); x.lineTo(px, py + h); x.fill();
+  if (R() < 0.5) { x.fillStyle = 'rgba(255,250,235,.9)'; x.beginPath(); x.moveTo(px, py); x.lineTo(px + w * 0.42, py); x.lineTo(px, py + h * 0.8); x.fill(); x.beginPath(); x.moveTo(px + w, py); x.lineTo(px + w * 0.58, py); x.lineTo(px + w, py + h * 0.8); x.fill(); }
+  x.fillStyle = '#f6f4ee'; x.fillRect(px + w / 2 - 2, py, 4, h); x.fillRect(px, py + h * 0.4, w, 4);
+  x.fillStyle = 'rgba(0,0,0,.3)'; x.fillRect(px - 8, py + h + 5, w + 16, 6);
+}
+function doorAt(x, px, py, w, h, i) { // a front door with a small window and a handle
+  x.fillStyle = '#f6f4ee'; x.fillRect(px - 5, py - 5, w + 10, h + 5);
+  x.fillStyle = ['#6b4226', '#2f5d50', '#7a2e2e', '#2c3e66'][i]; x.fillRect(px, py, w, h);
+  x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(px + 5, py + h * 0.48, w - 10, h * 0.44);
+  x.fillStyle = '#9fc0e0'; x.fillRect(px + w * 0.22, py + h * 0.1, w * 0.56, h * 0.26);
+  x.fillStyle = '#e6c15a'; x.fillRect(px + w - 9, py + h * 0.55, 4, 9);
+}
+// the wall of a house: a tile of 2 x 2 windows that repeats (one window is 1.3 wide and high)
+const houseMat = ci => painted('house' + ci, 256, 256, (x, w, h) => { const R = seeded(ci * 97 + 5); wallPaint(x, w, h, ci, R); for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) windowAt(x, c * 128 + 34, r * 128 + 26, 60, 72, R); });
+const doorMat = i => painted('door' + i, 64, 96, (x, w, h) => { x.fillStyle = '#f6f4ee'; x.fillRect(0, 0, w, h); doorAt(x, 5, 5, w - 10, h - 5, i); });
+// the front of a house you jump on: window, window, door, and so on (one of them is 2.6 wide)
+const frontMat = ci => painted('front' + ci, 384, 128, (x, w, h) => {
+  const R = seeded(ci * 31 + 2); wallPaint(x, w, h, ci, R);
+  windowAt(x, 36, 26, 56, 60, R); windowAt(x, 164, 26, 56, 60, R); doorAt(x, 298, 30, 44, 88, ci % 4);
+  x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, h - 10, w, 10); x.fillStyle = 'rgba(255,255,255,.4)'; x.fillRect(0, 0, w, 7);
+});
+const railMat = () => painted('rail', 64, 32, x => { x.fillStyle = '#262b34'; x.fillRect(0, 0, 64, 4); x.fillRect(0, 28, 64, 4); for (let i = 0; i < 64; i += 8) x.fillRect(i + 3, 0, 2, 32); }, { alphaTest: 0.5, side: THREE.DoubleSide });
+const BAGS = [0xd62f2f, 0x2a6fd6, 0x2f9e4f, 0xf08a1c];
+const bagMat = i => painted('bag' + i, 128, 192, x => {
+  x.fillStyle = '#' + BAGS[i].toString(16).padStart(6, '0'); x.fillRect(0, 0, 128, 192);
+  x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(10, 0, 20, 192);
+  x.fillStyle = '#cfd6dd'; x.fillRect(0, 0, 128, 14); x.fillRect(0, 178, 128, 14); x.fillStyle = 'rgba(0,0,0,.22)'; for (let s = 2; s < 128; s += 6) { x.fillRect(s, 0, 2, 14); x.fillRect(s, 178, 2, 14); }
+  x.fillStyle = '#ffe37a'; x.beginPath(); x.ellipse(64, 68, 54, 30, -0.12, 0, TAU); x.fill();
+  x.fillStyle = '#7a2a12'; x.font = '900 34px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('CHIPS', 64, 70, 96);
+  for (const [cx, cy, r] of [[40, 130, -0.4], [86, 126, 0.5], [62, 152, 0.1]]) { x.fillStyle = '#f5c542'; x.beginPath(); x.ellipse(cx, cy, 22, 14, r, 0, TAU); x.fill(); x.fillStyle = '#d79a1e'; for (const o of [-6, 0, 6]) { x.beginPath(); x.ellipse(cx + o * 0.4, cy + o * 0.7, 15, 1.6, r, 0, TAU); x.fill(); } }
+}, { roughness: 0.35, color: 0xd8d8d8 });
+function tiledBox(w, h, d, cu, cv, du) { // a box whose picture repeats cu times across the front, du times across the sides and cv times upwards
+  const g = B(w, h, d), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (i < 8 ? du : cu), uv.getY(i) * cv); return g;
+}
+function gable(w, h, d) { const s = new THREE.Shape(); s.moveTo(-w / 2 - 0.15, 0); s.lineTo(w / 2 + 0.15, 0); s.lineTo(0, h); const g = new THREE.ExtrudeGeometry(s, { depth: d + 0.3, bevelEnabled: false }); g.translate(0, 0, -d / 2 - 0.15); return g; }
+function balcony(p, x, y, z, w) { // a small balcony that sticks out of the front, with a railing
+  put(p, B(w, 0.08, 0.5), 0xd9dde3, x, y, z + 0.25); put(p, new THREE.PlaneGeometry(w, 0.45), railMat(), x, y + 0.27, z + 0.49);
+  for (const s of [-1, 1]) put(p, new THREE.PlaneGeometry(0.5, 0.45), railMat(), x + s * w / 2, y + 0.27, z + 0.25).rotation.y = Math.PI / 2;
+}
+function house(p, x, z, cols, rows, d, R, near) { // a house: walls with windows, a door, a roof, sometimes balconies and a chimney
+  const w = cols * 1.3, h = rows * 1.3, ci = R() * WALLS.length | 0, top = FLOOR + h;
+  put(p, tiledBox(w, h, d, cols / 2, rows / 2, Math.round(d / 1.3) / 2), houseMat(ci), x, FLOOR + h / 2, z);
+  put(p, new THREE.PlaneGeometry(0.76, 1.14), doorMat(R() * 4 | 0), x - w / 2 + ((R() * cols | 0) + 0.5) * 1.3, FLOOR + 0.57, z + d / 2 + 0.01);
+  if (rows <= 5 && R() < 0.75) { const rh = 0.9 + R() * 0.7; put(p, gable(w, rh, d), [0xb5523b, 0x8c3f2f, 0x4a5568, 0x6b4a3a][R() * 4 | 0], x, top, z); put(p, B(0.35, 0.9, 0.35), 0x8c5a48, x + w * 0.25, top + rh * 0.5 + 0.2, z - d * 0.2); }
+  else { put(p, B(w + 0.2, 0.18, d + 0.2), 0xe2e6ec, x, top + 0.09, z); if (R() < 0.5) put(p, B(1, 0.7, 1), 0xaeb6c2, x - w * 0.2, top + 0.5, z); }
+  if (near) for (let r = 1; r < rows; r++) if (R() < 0.22) balcony(p, x - w / 2 + ((R() * cols | 0) + 0.5) * 1.3, FLOOR + r * 1.3 + 0.2, z + d / 2, 1.0);
+}
+
+// ---------- the knives ----------
+const PINK = 0xff4fa3, RAINBOW = [0xe53935, 0xff8a1e, 0xffd23f, 0x3fae5a, 0x26c6da, 0x7e57c2, 0xf06292];
+const KNIVES = [
+  { n: 'Küchenmesser', lvl: 1, blade: [[0, 0.16], [0.95, 0.16], [1.45, -0.05], [1.05, -0.22], [0, -0.22]], steel: 0xdfe6ee, grip: 0x7a4a26 },
+  { n: 'Hackebeil', lvl: 3, blade: [[0, 0.1], [1.4, 0.1], [1.45, -0.42], [0.25, -0.42], [0, -0.12]], steel: 0xc9d2dc, grip: 0x23293a },
+  { n: 'Piratensäbel', lvl: 6, blade: [[0, 0.12], [0.8, 0.2], [1.3, 0.36], [1.45, 0.46], [1.25, 0.12], [0.8, -0.08], [0, -0.14]], steel: 0xf2f2f2, grip: 0xc99a10 },
+  { n: 'Zauberklinge', lvl: 10, blade: [[0, 0.14], [1.1, 0.14], [1.45, 0], [1.1, -0.14], [0, -0.14]], steel: 0x7df9ff, grip: 0x7e57c2, glow: true }
+];
+function knifeModel(k) { // handle on the left, blade pointing along +x
+  const g = grp(), sh = new THREE.Shape(); k.blade.forEach((p, i) => i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1]));
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: false }); geo.translate(0, 0, -0.035);
+  put(g, geo, M(k.steel, k.glow ? { emissive: 0x2ad4e0, roughness: 0.2 } : { metalness: 0.7, roughness: 0.25 }));
+  put(g, B(0.95, 0.3, 0.2), k.grip, -0.5, -0.03, 0); put(g, B(0.12, 0.42, 0.26), 0xcfd6dd, -0.02, -0.03, 0);
+  for (const x of [-0.3, -0.7]) put(g, C(0.05, 0.05, 0.22, 8), 0xffd23f, x, -0.03, 0).rotation.x = Math.PI / 2;
+  return g;
+}
+
+// ---------- things to slice ----------
+// every thing has a box or circle for touching, a value, and a way to fall apart
+function boxThing(x, y, w, h, d, color, val) { const m = put(world, B(w, h, d), color, x, y, 0); return { shape: 'box', x, y, hw: w / 2, hh: h / 2, d, color, val, g: m }; }
+function ballThing(x, y, r, color, inner, val, extra) { const g = grp(world, x, y, 0); put(g, S(r), color); if (extra) extra(g); return { shape: 'ball', x, y, r, hw: r, hh: r, color, inner, val, g }; }
+const THINGS = {
+  tower: (x, R) => { const n = 2 + (R() * 5 | 0), off = R() * 7 | 0, a = []; for (let i = 0; i < n; i++) a.push(boxThing(x, 0.28 + i * 0.56, 1.5, 0.54, 1.5, RAINBOW[(i + off) % 7], 1)); return { a, w: 1.5 }; },
+  rainbow: (x, R) => { const cols = 3 + (R() * 3 | 0), rows = 2 + (R() * 4 | 0), a = []; for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) a.push(boxThing(x - (cols - 1) * 0.31 + i * 0.62, 0.31 + j * 0.62, 0.6, 0.6, 1.2, RAINBOW[(i + j) % 7], 1)); return { a, w: cols * 0.62 }; },
+  apples: (x, R) => { const a = [], n = 1 + (R() * 3 | 0), col = R() < 0.5 ? 0xe53935 : 0x8bc34a;
+    const mk = (ax, ay) => a.push(ballThing(ax, ay, 0.45, col, 0xfff1c9, 2, g => { put(g, C(0.03, 0.04, 0.25, 6), 0x6b3e1f, 0, 0.5, 0); put(g, S(0.12, 8, 6), 0x3fae5a, 0.12, 0.55, 0).scale.set(1.4, 0.4, 0.8); }));
+    for (let i = 0; i < n; i++) mk(x + (i - (n - 1) / 2) * 0.92, 0.45); if (n === 3 || (n === 2 && R() < 0.5)) for (let i = 0; i < n - 1; i++) mk(x + (i - (n - 2) / 2) * 0.92, 1.23); return { a, w: n * 0.92 }; },
+  oranges: (x, R) => { const a = [], n = 2 + (R() * 2 | 0); for (let i = 0; i < n; i++) a.push(ballThing(x + (i - (n - 1) / 2) * 0.86, 0.42, 0.42, 0xff8a1e, 0xffc266, 2)); return { a, w: n * 0.86 }; },
+  melon: (x, R) => { const r = 0.75 + R() * 0.2; return { a: [ballThing(x, r, r, 0x2e9e4f, 0xff5a6e, 5, g => { for (let i = 0; i < 5; i++) { const t = put(g, new THREE.TorusGeometry(r * 0.995, 0.035, 6, 24), 0x1c6b33); t.rotation.y = i * Math.PI / 5; } })], w: r * 2 }; },
+  cake: (x, R) => { const g = grp(world, x, 0, 0), top = R() < 0.5 ? 0xf48fb1 : 0x8d5a3b; put(g, C(0.85, 0.85, 0.8), 0xf3d9a4, 0, 0.4, 0); put(g, C(0.87, 0.87, 0.22), top, 0, 0.86, 0); put(g, S(0.14, 8, 6), 0xe53935, 0, 1.08, 0);
+    return { a: [{ shape: 'box', x, y: 0.5, hw: 0.85, hh: 0.5, round: true, color: 0xf3d9a4, inner: 0xffe9a6, top, val: 4, g }], w: 1.7 }; },
+  bread: (x, R) => { const w = 2 + R() * 0.8; return { a: [boxThing(x, 0.25, w, 0.5, 0.6, 0xd9a05b, 2)], w }; },
+  balloons: (x, R) => { const a = [], n = 1 + (R() * 3 | 0); for (let i = 0; i < n; i++) a.push(balloon(x + (i - (n - 1) / 2) * 1.2, 2.6 + R() * 2.6, RAINBOW[R() * 7 | 0])); return { a, w: n * 1.2 }; }
+};
+function balloon(x, y, color) {
+  const g = grp(world, x, y, 0); put(g, S(0.52), M(color, { roughness: 0.25 })).scale.y = 1.2; put(g, K(0.1, 0.16, 8), color, 0, -0.68, 0); put(g, C(0.012, 0.012, 1.3, 4), 0xffffff, 0, -1.4, 0);
+  return { shape: 'ball', x, y, r: 0.56, hw: 0.56, hh: 0.6, color, val: 3, pops: true, g, bob: x };
+}
+THINGS.chips = (x, R) => { // bags of crisps standing in a row
+  const a = [], n = 1 + (R() * 3 | 0);
+  for (let i = 0; i < n; i++) {
+    const bi = R() * 4 | 0, bx = x + (i - (n - 1) / 2) * 1.3, side = M(BAGS[bi], { roughness: 0.35 }), g = grp(world, bx, 0.86, 0);
+    put(g, B(1.1, 1.68, 0.4), [side, side, side, side, bagMat(bi), bagMat(bi)]); for (const y of [0.83, -0.83]) put(g, B(1.16, 0.1, 0.08), 0xcfd6dd, 0, y, 0); g.rotation.z = (R() - 0.5) * 0.12;
+    a.push({ shape: 'box', x: bx, y: 0.86, hw: 0.55, hh: 0.86, d: 0.4, color: BAGS[bi], inner: 0xffd76a, crumbs: true, val: 3, g });
+  }
+  return { a, w: n * 1.3 };
+};
+const GOLD = { metalness: 0.35, roughness: 0.3, emissive: 0x7a4e00 };
+function goldBar(x, y) { // a bar of gold, seen from its end
+  const s = new THREE.Shape(); s.moveTo(-0.46, -0.2); s.lineTo(0.46, -0.2); s.lineTo(0.32, 0.2); s.lineTo(-0.32, 0.2);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 1.5, bevelEnabled: false }); geo.translate(0, 0, -0.75);
+  return { shape: 'box', x, y, hw: 0.42, hh: 0.2, d: 1.5, color: 0xffc21a, gold: true, val: 20, g: put(world, geo, M(0xffc21a, GOLD), x, y, 0) };
+}
+function coin(x, y) {
+  const g = grp(world, x, y, 0); put(g, C(0.4, 0.4, 0.09, 20), M(0xffc21a, GOLD)).rotation.x = Math.PI / 2; put(g, C(0.28, 0.28, 0.11, 20), M(0xffe07a, GOLD)).rotation.x = Math.PI / 2;
+  return { shape: 'ball', x, y, r: 0.42, hw: 0.42, hh: 0.42, color: 0xffd23f, val: 10, pops: true, coin: true, g, bob: x };
+}
+const POOL = ['tower', 'tower', 'tower', 'rainbow', 'rainbow', 'apples', 'apples', 'melon', 'melon', 'oranges', 'cake', 'bread', 'balloons', 'chips', 'chips', 'chips'];
+// the bonus wall: from, to, times, colour, and what is special about the field
+const BANDS = [[0, 1.6, 2, 0x3fae5a], [1.6, 3.0, 3, 0x26a69a], [3.0, 4.1, 5, 0x7e57c2], [4.1, 5.0, 10, 0xff8a1e], [5.0, 5.55, 50, 0xffd23f], [5.55, 6.4, 10, 0xff8a1e], [6.4, 7.1, 10, 0x12b5e8, 'bonus'], [7.1, 7.9, 5, 0x7e57c2], [7.9, 9.2, 2, 0x3fae5a]];
+const BANDS2 = [[0, 2.2, 50, 0x26a69a], [2.2, 4.0, 100, 0x7e57c2], [4.0, 5.15, 200, 0xff8a1e], [5.15, 5.8, 500, 0x12b5e8, 'gem'], [5.8, 6.9, 200, 0xff8a1e], [6.9, 8.0, 100, 0x7e57c2], [8.0, 9.2, 50, 0x26a69a]];
+
+// ---------- state ----------
+const G = 28, JUMP = 10.5, FWD = 4.6, SPIN = -TAU / (2 * JUMP / G), REST = 1.25, CEIL = 8.7, TIP = 1.45, FLOOR = -2.6; // the platforms' tops are at height 0, the floor lies below
+let mode = 'menu', paused = false, soundOn = true, ac = null, time = 0, level = 1, total = 0, score = 0, skin = 0, cuts = 0, camX = 0, wallX = 60, mult = 1, endT = 0, shake = 0, menuAt = 0, cause = 'block', bonus = false, toBonus = false, gemHit = false, gem = null, endF = 0;
+let world = grp(scene), things = [], spikes = [], balls = [], pieces = [], bands = [], plats = [], sliders = [], lifts = [], knife = null;
+const onPlat = x => plats.some(p => x > p[0] - 0.1 && x < p[1] + 0.1); // is there a platform under this place?
+const k = { x: 0, y: REST, vx: 0, vy: 0, a: -Math.PI / 2, w: 0, stuck: true, target: -Math.PI / 2, fall: false, bcd: 0 };
+try { const d = JSON.parse(localStorage.getItem('messer-salto') || '{}'); level = Math.max(1, d.level | 0) || 1; total = Math.max(0, d.total | 0); skin = clamp(d.skin | 0, 0, KNIVES.length - 1); if (KNIVES[skin].lvl > level) skin = 0; } catch (e) {}
+const save = () => { try { localStorage.setItem('messer-salto', JSON.stringify({ level, total, skin })); } catch (e) {} };
+
+// particles: a small pool of flying crumbs and juice drops
+const parts = []; { const geo = S(0.11, 6, 5); for (let i = 0; i < 70; i++) { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff })); m.visible = false; m.life = 0; scene.add(m); parts.push(m); } }
+function burst(x, y, color, n = 8, power = 5) { for (const m of parts) { if (n <= 0) break; if (m.life > 0) continue; n--; m.life = rnd(0.35, 0.7); m.material.color.setHex(color); m.position.set(x, y, rnd(-0.4, 0.8)); m.vx = rnd(-power, power); m.vy = rnd(0, power * 1.3); m.visible = true; } }
+
+function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } ac?.resume?.(); }
+function tone(f, d = 0.18, type = 'triangle', vol = 0.15, when = 0, slide = 1.5) {
+  if (!ac || !soundOn) return;
+  const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * slide, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.05);
+}
+let noiseBuf = null;
+function noise(d, f0, f1, vol = 0.2) { // a short hiss, used for whooshes and cuts
+  if (!ac || !soundOn) return;
+  try {
+    if (!noiseBuf) { noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate); const a = noiseBuf.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
+    const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(f).connect(g).connect(ac.destination); s.start(t); s.stop(t + d + 0.02);
+  } catch (e) {}
+}
+const sfx = {
+  flip: () => noise(0.16, 500, 1800, 0.1), coin: () => { tone(1320, 0.08, 'square', 0.05, 0, 1); tone(1760, 0.16, 'square', 0.05, 0.07, 1); }, cut: () => { noise(0.1, 3200, 900, 0.22); tone(520 + Math.min(cuts, 12) * 45, 0.08, 'triangle', 0.08, 0, 1.3); }, pop: () => { noise(0.07, 1500, 300, 0.3); tone(300, 0.08, 'square', 0.08, 0, 0.4); },
+  thunk: () => tone(130, 0.1, 'triangle', 0.14, 0, 0.6), boing: () => { tone(220, 0.22, 'sine', 0.18, 0, 2.2); tone(330, 0.16, 'triangle', 0.08, 0.04, 1.8); }, dead: () => { tone(300, 0.4, 'sawtooth', 0.12, 0, 0.25); noise(0.3, 800, 150, 0.2); },
+  wall: () => { tone(160, 0.2, 'triangle', 0.16, 0, 0.5); [523, 659, 784, 1046, 1318].forEach((n, i) => tone(n, 0.25, 'square', 0.08, 0.15 + i * 0.1)); }, jackpot: () => [784, 988, 1175, 1568, 1976, 2349].forEach((n, i) => tone(n, 0.22, 'square', 0.08, 0.7 + i * 0.08))
+};
+function pop(text, wp, cls) {
+  const v = wp.clone().project(camera), d = document.createElement('div');
+  d.className = 'pop ' + (cls || ''); d.textContent = text; d.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; d.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
+  document.body.appendChild(d); setTimeout(() => d.remove(), 950);
+}
+let bannerTO = 0;
+function banner(text, sec = 2) { const b = $('banner'); b.textContent = text; b.classList.add('on'); clearTimeout(bannerTO); bannerTO = setTimeout(() => b.classList.remove('on'), sec * 1000); }
+const num = n => n.toLocaleString('de-DE');
+function hud() { $('pts').textContent = num(score); $('lvl').textContent = bonus ? 'Goldrunde' : 'Level ' + level; $('total').textContent = num(total); }
+
+// ---------- building a level ----------
+function spikeBlock(x, w, lift) { // pink block with pointed squares on top; with a lift it sits on a black rod that pushes it up out of the street and pulls it down again
+  const g = grp(world, x, lift ? lift.lo : 0, 0); put(g, B(w, 0.36, 2.2), PINK, 0, 0.18, 0);
+  const n = Math.max(2, Math.round(w / 0.55)); for (let i = 0; i < n; i++) for (const z of [-0.7, 0, 0.7]) { const c = put(g, K(0.3, 0.52), M(0xff7dbd), -w / 2 + (i + 0.5) * w / n, 0.6, z); c.rotation.y = Math.PI / 4; }
+  const e = { x0: x - w / 2, x1: x + w / 2, top: (lift ? lift.lo : 0) + 0.86, lift: !!lift }; spikes.push(e);
+  if (lift) {
+    const len = lift.hi - FLOOR + 0.5; put(g, B(0.26, len, 0.26), 0x15171c, 0, -len / 2, 0); put(g, B(w + 0.1, 0.12, 1.9), 0x15171c, 0, -0.05, 0);
+    put(world, B(0.8, 0.2, 0.8), 0x15171c, x, FLOOR + 0.1, 0); // the hole in the street the rod comes out of
+    lifts.push(Object.assign({ e, g }, lift));
+  }
+}
+// where a lift is at a moment: all the way down it is below the roofs, all the way up it blocks the way
+const liftY = (l, tm) => l.lo + (l.hi - l.lo) * (0.5 + 0.5 * Math.sin(tm * l.sp + l.ph));
+function spikeMesh(g) {
+  put(g, S(0.5), PINK);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, c = put(g, K(0.2, 0.5), M(0xff7dbd), Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0); c.rotation.z = a - Math.PI / 2; }
+  for (const z of [-0.62, 0.62]) put(g, K(0.2, 0.5), M(0xff7dbd), 0, 0, z).rotation.x = Math.sign(z) * Math.PI / 2;
+}
+function spikeBall(x, y, moving) {
+  const g = grp(world, x, y, 0); spikeMesh(g);
+  balls.push({ x, y, y0: y, r: 0.72, g, moving, ph: x });
+}
+function roller(cx, rg, sp, ph, zone) { // a spike ball that rolls left and right on its track: jump when it is away
+  put(world, B(zone, 0.05, 1.6), 0x2f63b8, cx, 0.03, 0);
+  for (const e of [-1, 1]) put(world, B(0.16, 0.45, 1.6), 0xffffff, cx + e * zone / 2, 0.22, 0);
+  const g = grp(world, cx, 0.84, 0); spikeMesh(g);
+  sliders.push({ cx, rg, sp, ph, x: cx, y: 0.84, r: 0.72, g });
+}
+function buildLevel() {
+  scene.remove(world); dispose(world); for (const p of pieces) { scene.remove(p.g); dispose(p.g); }
+  world = grp(scene); things = []; spikes = []; balls = []; pieces = []; bands = []; plats = []; sliders = []; lifts = []; gem = null;
+  const R = seeded(level * 7919 + 13 + (bonus ? 5 : 0));
+  let x = 7, p0 = -40;
+  if (bonus) { // the gold round: lots of gold, but also pink spikes, gaps, and spikes that go up and down in the gaps
+    let prev = 'start';
+    while (x < 84) {
+      const r = R(), calm = prev === 'gold';
+      if (calm && r < 0.24) { // pink spikes with coins above them
+        const w = 1.4 + R() * 0.8, cx = x + 2.2 + w / 2; spikeBlock(cx, w);
+        for (let i = -1; i <= 1; i++) things.push(coin(cx + i * 0.95, i ? 2.5 : 3.1));
+        x += 2.2 + w + 2.6; prev = 'danger';
+      } else if (calm && r < 0.52) { // a gap, mostly with spikes that go up and down in it
+        const gw = 1.7 + R() * 0.6; plats.push([p0, x]);
+        if (R() < 0.75) spikeBlock(x + gw / 2, gw - 0.5, { lo: -1.6, hi: 0.3 + R() * 0.9, sp: 1.4 + R() * 0.6, ph: R() * TAU });
+        p0 = x + gw; x = p0 + 1; prev = 'danger';
+      } else {
+        const q = R();
+        if (q < 0.3) { for (let row = 0; row < 3; row++) for (let i = 0; i < 3 - row; i++) things.push(goldBar(x + 1.5 + (i - (2 - row) / 2) * 0.98, 0.2 + row * 0.42)); x += 4.6 + R(); }
+        else if (q < 0.55) { const n = 3 + (R() * 4 | 0); for (let i = 0; i < n; i++) things.push(goldBar(x + 0.6, 0.2 + i * 0.42)); x += 2.8 + R(); }
+        else if (q < 0.85) { const n = 4 + (R() * 3 | 0), top = 1.6 + R() * 2; for (let i = 0; i < n; i++) things.push(coin(x + 0.5 + i * 0.95, 1.3 + Math.sin(i / (n - 1) * Math.PI) * top)); x += n * 0.95 + 1.2; }
+        else { things.push(goldBar(x + 0.6, 0.2)); things.push(coin(x + 0.6, 1.6)); x += 2.8; }
+        prev = 'gold';
+      }
+    }
+  } else {
+    // every level is a little harder: longer, more spikes, faster rollers, wider gaps, and more pink spikes that go up and down in the gaps
+    const len = Math.min(56 + level * 8, 180), pSpike = Math.min(0.14 + level * 0.025, 0.42), pRoll = Math.min(0.18 + level * 0.03, 0.36), pGap = Math.min(0.66 + level * 0.02, 0.85);
+    const pPost = level < 2 ? 0 : Math.min(0.2 + level * 0.05, 0.8), pStack = level < 2 ? 0.25 : 0.45;
+    // short roofs, each only a bit bigger than what stands on it, with gaps in between
+    // fair by design: one hop from the ground never reaches a spike ball (lowest point 5.6 - 0.72, the blade gets to 4.7);
+    // a spike ball only hangs over a wide roof with no gap next to it, where you never need a double flip,
+    // and between two dangers (spike block, roller) there is always a roof with something to slice
+    x = 1.4; let prev = 'start', gapped = false;
+    const gap = () => {
+      plats.push([p0, x]); const gw = 1.2 + R() * Math.min(0.4 + level * 0.1, 1.2);
+      if (gw > 1.5 && R() < pPost) spikeBlock(x + gw / 2, gw - 0.5, { lo: -1.6, hi: 0.2 + R() * Math.min(0.3 + level * 0.08, 1.3), sp: 1.3 + R() * 0.6 + Math.min(level * 0.03, 0.4), ph: R() * TAU }); // pink spikes that come up out of the street and go down again
+      p0 = x + gw; x = p0; gapped = true;
+    };
+    const thing = left => { // makes a thing and moves it so its left side is at 'left'; gives back its width
+      const t = THINGS[POOL[R() * POOL.length | 0]](0, R), dx = left + t.w / 2;
+      for (const o of t.a) { o.x += dx; o.g.position.x += dx; if (o.pops) o.bob = o.x; things.push(o); }
+      return Math.max(t.w, 0.9);
+    };
+    while (x < len) {
+      const r = R(), calm = prev === 'fruit'; let noGap = false;
+      if (calm && r < pSpike) {
+        const stack = R() < pStack, w = stack ? 1.7 + R() * 0.6 : 1.3 + R() * Math.min(0.6 + level * 0.25, 2.6), cx = x + 2.2 + w / 2; spikeBlock(cx, w);
+        if (stack) { // a pile of coloured blocks on a black shelf right above the spikes: fly straight through it
+          put(world, B(1.5, 0.08, 2.9), 0x15171c, cx, 1.04, 0); for (const z of [-1.38, 1.38]) put(world, B(0.12, 1.04, 0.12), 0x15171c, cx, 0.52, z);
+          const n = 4 + (R() * 4 | 0), off = R() * 7 | 0; for (let i = 0; i < n; i++) things.push(boxThing(cx, 1.36 + i * 0.56, 1.3, 0.54, 1.3, RAINBOW[(i + off) % 7], 1));
+        } else if (R() < 0.5) things.push(balloon(cx, 3.4 + R() * 2, RAINBOW[R() * 7 | 0]));
+        x += 2.2 + w + 2.6; prev = 'danger';
+      } else if (calm && r < pSpike + pRoll) {
+        const rg = 1 + R() * 0.6, zone = 2 * rg + 1.8;
+        roller(x + 2.2 + zone / 2, rg, 1.4 + R() * 0.5 + Math.min(level * 0.05, 0.6), R() * TAU, zone);
+        x += 2.2 + zone + 2.4; prev = 'danger';
+      } else {
+        x += 0.8; const s0 = x; x += thing(x);
+        if (R() < 0.4) { x += 0.9; x += thing(x); } // two different things on one roof
+        if (level >= 3 && !gapped && x - s0 > 3.2 && R() < Math.min(0.1 + level * 0.03, 0.4)) {
+          const moving = level >= 6 && R() < 0.5; spikeBall((s0 + x) / 2, moving ? 6.9 + R() * 0.4 : 5.6 + R() * 0.8, moving); noGap = true;
+        }
+        x += 0.8; prev = 'fruit';
+      }
+      gapped = false;
+      if (!noGap && R() < pGap) gap(); else x += 0.5;
+    }
+  }
+  wallX = x + 14;
+  plats.push([p0, wallX + 60]);
+  // the street far below (falling on it is the end), the houses you jump on, the finish line and the bonus wall
+  const D = seeded(level + 99);
+  put(world, B(wallX + 160, 1, 80), 0x4a5160, wallX / 2, FLOOR - 0.5, 0);
+  for (const [a, b] of plats) {
+    const len = b - a, mid = (a + b) / 2, ci = D() * WALLS.length | 0, n = Math.max(1, Math.round(len / 2.6));
+    put(world, B(len, -FLOOR, 6), M(new THREE.Color(WALLHEX[ci]).multiplyScalar(0.62).getHex(), { roughness: 0.9 }), mid, FLOOR / 2, 0);
+    const front = new THREE.PlaneGeometry(len, -FLOOR), uv = front.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * n / 3); put(world, front, frontMat(ci), mid, FLOOR / 2, 3.01);
+    for (let i = 0; i < n; i++) if (i % 3 !== 2 && D() < 0.3) balcony(world, a + (i + 0.5) * len / n - 0.04 * len / n, FLOOR + 0.72, 3, 1.5);
+    put(world, B(len, 0.12, 6.1), 0x7d90ad, mid, -0.02, 0);
+    for (const e of [a + 0.08, b - 0.08]) put(world, B(0.16, 0.14, 6.12), 0xffffff, e, -0.02, 0); // white edges, so you can see where a roof ends
+  }
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) put(world, B(0.6, 0.02, 0.6), 0xffffff, wallX - 6.4 + i * 0.6, 0.06, -0.9 + j * 0.6);
+  for (const [y0, y1, m, col, kind] of bonus ? BANDS2 : BANDS) {
+    const b = put(world, B(3.4, y1 - y0 - 0.04, 6), M(col, kind ? { emissive: 0x0a5f86 } : m === 50 && !bonus ? { emissive: 0xaa7700 } : undefined), wallX + 1.7, (y0 + y1) / 2, 0);
+    const hf = Math.min(1.5, y1 - y0), lab = label(kind === 'bonus' ? 'BONUS' : '×' + m);
+    put(world, new THREE.PlaneGeometry(hf * 2, hf), lab, wallX - 0.02, (y0 + y1) / 2, 0).rotation.y = -Math.PI / 2; // you look at the wall from the front at the end
+    if (kind === 'gem') { gem = grp(world, wallX - 0.9, (y0 + y1) / 2, 0); for (const z of [-1.9, 1.9]) put(gem, new THREE.OctahedronGeometry(0.4), M(0xc9f6ff, { emissive: 0x2a9fd0, roughness: 0.1, flatShading: true }), 0, 0, z).scale.y = 1.2; } // two diamonds beside the number
+    bands.push({ y0, y1, m, kind, mesh: b });
+  }
+  put(world, B(4.2, 0.5, 6.6), 0xffffff, wallX + 1.7, 9.45, 0);
+  // houses in the background: a row of small ones close by, tall ones behind them
+  for (let bx = -34; bx < wallX + 70;) { const cols = 2 + (D() * 3 | 0); house(world, bx + cols * 0.65, -8.5, cols, 3 + (D() * 4 | 0), 3, D, true); bx += cols * 1.3 + (D() < 0.25 ? 0.8 + D() * 1.5 : 0.05); }
+  for (let bx = -40; bx < wallX + 80;) { const cols = 3 + (D() * 3 | 0); house(world, bx + cols * 0.65, -15, cols, 6 + (D() * 5 | 0), 4, D, false); bx += cols * 1.3 + 1 + D() * 5; }
+  for (let cx = -20; cx < wallX + 60; cx += 9 + D() * 9) { const c = grp(world, cx, 12.5 + D() * 4, -24); for (let i = 0; i < 3; i++) put(c, S(1.3 + D() * 0.8, 10, 8), CLOUD, i * 1.6 - 1.6, D() * 0.5, 0).scale.y = 0.65; }
+  Object.assign(k, { x: 0, y: REST, vx: 0, vy: 0, a: -Math.PI / 2, w: 0, stuck: true, target: -Math.PI / 2, fall: false, bcd: 0 });
+  score = 0; cuts = 0; mult = 1; endT = 0; endF = 0; camX = lead(); hud();
+}
+function setKnife(i) { skin = i; if (knife) { scene.remove(knife); dispose(knife); } knife = knifeModel(KNIVES[i]); scene.add(knife); save(); }
+const lead = () => k.x + (portrait() ? 2.6 : 4.2);
+
+// ---------- touching ----------
+const bladePt = t => [k.x + Math.cos(k.a) * t, k.y + Math.sin(k.a) * t];
+function hitsSpike(x, y, a) { // does a knife at this place and angle touch anything pink?
+  const c = Math.cos(a), s = Math.sin(a);
+  for (const t of [-0.9, -0.4, 0, 0.5, 1.0, TIP]) {
+    const qx = x + c * t, qy = y + s * t;
+    // a spike block only counts while the knife itself is over it: a blade that swings back after you have passed it (or landed just behind it) is forgiven
+    for (const sp of spikes) if (x > sp.x0 - 0.15 && x < sp.x1 - 0.1 && qx > sp.x0 + 0.1 && qx < sp.x1 - 0.1 && qy < sp.top - 0.14) return sp.lift ? 4 : true; // 4: spikes that go up and down
+    for (const b of balls) if (Math.hypot(qx - b.x, qy - b.y) < b.r - 0.1) return 2; // 2: it was a spike ball
+    for (const s of sliders) if (Math.hypot(qx - s.x, qy - s.y) < s.r - 0.1) return 3; // 3: it was a roller
+  }
+  return false;
+}
+// the knife has two hitboxes along its length: the blade (it cuts) and the handle with the guard (it bounces)
+const BLADE = [0.04, TIP, 0.17], HANDLE = [-0.97, -0.06, 0.16];
+const away = (o, qx, qy) => o.shape === 'ball' ? Math.hypot(qx - o.x, qy - o.y) - o.r : Math.hypot(Math.max(0, Math.abs(qx - o.x) - o.hw), Math.max(0, Math.abs(qy - o.y) - o.hh));
+function touches(o, [t0, t1, rad]) { for (let i = 0; i <= 7; i++) { const [qx, qy] = bladePt(t0 + (t1 - t0) * i / 7); if (away(o, qx, qy) < rad) return qx; } return null; }
+function sliceThings(flying) {
+  let knock = false;
+  for (let i = things.length - 1; i >= 0; i--) {
+    const o = things[i]; let cutX = touches(o, BLADE);
+    if (cutX === null && flying && touches(o, HANDLE) !== null) { if (o.pops) cutX = o.x; else { knock = true; continue; } } // a balloon pops on anything
+    if (cutX === null) continue;
+    things.splice(i, 1); world.remove(o.g); dispose(o.g); cuts++; score += o.val; hud();
+    pop('+' + o.val, P(o.x, o.y + o.hh + 0.4, 0));
+    if (o.pops) { o.coin ? sfx.coin() : sfx.pop(); burst(o.x, o.y, o.color, 12, 6); continue; }
+    sfx.cut(); if (o.gold) sfx.coin(); burst(o.x, o.y, o.inner || o.color, o.crumbs || o.gold ? 12 : 6, o.crumbs ? 6 : 4); fallApart(o, cutX);
+  }
+  if (knock && k.bcd <= 0 && !k.fall) bounce();
+}
+function bounce() { // the handle hit something: the knife jumps back up and a little back, and can try again
+  k.vy = 8; k.vx = -1; k.bcd = 0.25; sfx.boing(); pop('Boing!', P(k.x, k.y + 1.3, 0)); burst(k.x, k.y, 0xffffff, 5, 3);
+}
+function fallApart(o, cutX) { // two halves that tumble away to the left and right
+  const add = (g, x, y, side, h) => { scene.add(g); g.position.set(x, y, 0); pieces.push({ g, vx: side * rnd(1.2, 2.6) + k.vx * 0.3, vy: rnd(2.5, 5), vr: -side * rnd(1.5, 4), vy2: side * rnd(0.6, 1.6), h, t: 0 }); };
+  if (o.shape === 'ball') {
+    for (const side of [-1, 1]) {
+      const g = grp(); put(g, new THREE.SphereGeometry(o.r, 16, 12, 0, Math.PI), o.color).rotation.y = side * Math.PI / 2;
+      put(g, new THREE.CircleGeometry(o.r * 0.97, 18), M(o.inner, { side: THREE.DoubleSide })).rotation.y = -side * Math.PI / 2; add(g, o.x + side * 0.05, o.y, side, o.r * 0.6);
+    }
+  } else if (o.round) {
+    for (const side of [-1, 1]) {
+      const g = grp(), t0 = side > 0 ? 0 : Math.PI; put(g, new THREE.CylinderGeometry(0.85, 0.85, 0.8, 16, 1, false, t0, Math.PI), o.color, 0, -0.1, 0); put(g, new THREE.CylinderGeometry(0.87, 0.87, 0.22, 16, 1, false, t0, Math.PI), o.top, 0, 0.36, 0);
+      put(g, new THREE.PlaneGeometry(1.7, 0.8), M(o.inner, { side: THREE.DoubleSide }), 0, -0.1, 0).rotation.y = Math.PI / 2; add(g, o.x + side * 0.05, o.y, side, 0.5);
+    }
+  } else {
+    const c = clamp(cutX, o.x - o.hw * 0.7, o.x + o.hw * 0.7), wl = c - (o.x - o.hw), wr = o.x + o.hw - c;
+    const m = o.gold ? M(o.color, GOLD) : o.color;
+    const l = grp(); put(l, B(wl, o.hh * 2, o.d), m); add(l, c - wl / 2 - 0.03, o.y, -1, o.hh);
+    const r = grp(); put(r, B(wr, o.hh * 2, o.d), m); add(r, c + wr / 2 + 0.03, o.y, 1, o.hh);
+  }
+}
+
+// ---------- game flow ----------
+let goAction = null;
+function menu(title, text, btn, action, showKnives) {
+  $('mtitle').textContent = title; $('mtext').textContent = text; $('go').textContent = btn; goAction = action; $('knives').hidden = !showKnives; $('menu').hidden = false; $('hint').hidden = true; menuAt = performance.now();
+  if (showKnives) for (const b of $('knives').children) { const i = +b.dataset.i, open = KNIVES[i].lvl <= level; b.disabled = !open; b.textContent = open ? KNIVES[i].n : KNIVES[i].n + ' · ab Level ' + KNIVES[i].lvl; b.classList.toggle('on', i === skin); }
+}
+function startLevel(gold) { bonus = gold === true; audio(); buildLevel(); mode = 'play'; paused = false; $('menu').hidden = true; $('hint').hidden = false; banner(bonus ? 'Goldrunde!' : 'Level ' + level, 1.4); }
+function flip() {
+  if (mode !== 'play' || paused || k.fall) return;
+  $('hint').hidden = true; if (k.stuck) cuts = 0;
+  k.stuck = false; k.vy = JUMP; k.vx = FWD; k.w = SPIN; sfx.flip();
+}
+function die(why) { // why: 'block' or 'ball' (something pink) or 'floor'
+  cause = why; mode = 'dead'; endT = 0; shake = 0.4; k.stuck = false; sfx.dead();
+  if (why === 'floor') { k.vy = 3.5; k.vx = 0; k.w = 7; pop('PLUMPS!', P(k.x, k.y + 1.6, 0), 'bad'); burst(k.x, FLOOR + 0.2, 0x9cc8ff, 14, 6); }
+  else { k.vy = 7; k.vx = -2.5; k.w = 14; pop('AUTSCH!', P(k.x, k.y + 1, 0), 'bad'); burst(k.x, k.y, PINK, 14, 6); }
+}
+function hitWall() {
+  mode = 'won'; endT = 0; shake = 0.25; k.stuck = true; k.vx = k.vy = 0; k.x = wallX - 1.0; k.y = clamp(k.y, 0.5, 9); k.target = Math.round(k.a / TAU) * TAU;
+  const b = bands.find(b => k.y >= b.y0 && k.y < b.y1) || bands[0]; mult = b.m; b.hit = true; toBonus = b.kind === 'bonus'; gemHit = b.kind === 'gem';
+  sfx.wall(); if (mult >= 50 || toBonus) sfx.jackpot();
+  if (gemHit && gem) { gem.visible = false; burst(wallX - 0.9, k.y, 0xc9f6ff, 26, 9); }
+  burst(wallX, k.y, 0xffd23f, 20, 8); banner((toBonus ? 'BONUS! ' : gemHit ? 'DIAMANT! ' : '') + num(score) + ' × ' + mult + ' = ' + num(score * mult), 3);
+}
+function finishLevel() {
+  const gain = score * mult, sum = 'Münzen: ' + num(score) + ' × ' + mult + ' = ' + num(gain) + '\nGesamt: '; total += gain;
+  if (bonus) { // the gold round is over: on to the next level
+    bonus = false; save(); hud();
+    menu('Goldrunde geschafft!', sum + num(total) + (gemHit ? '\nDu hast den Diamanten getroffen – mal 500!' : ''), 'Weiter zu Level ' + level, startLevel, true); return;
+  }
+  const old = level; level++; const fresh = KNIVES.find(n => n.lvl === level); save(); hud();
+  menu('Level ' + old + ' geschafft!', sum + num(total) + (mult >= 50 ? '\nVolltreffer – mal 50!' : '') + (toBonus ? '\nBONUS getroffen: Jetzt kommt die Goldrunde mit Goldbarren, Münzen und einem Diamanten. Aber Vorsicht: Auch dort gibt es rosa Stacheln, und du hast nur einen Versuch!' : '') + (score === 0 ? '\nTipp: Flieg tiefer, dann zerschneidest du mehr!' : '') + (fresh ? '\nNeues Messer freigeschaltet: ' + fresh.n + '!' : ''),
+    toBonus ? 'Auf zur Goldrunde!' : 'Weiter zu Level ' + level, toBonus ? () => startLevel(true) : startLevel, true);
+}
+function togglePause() {
+  if (mode !== 'play') return;
+  if (!paused) { paused = true; menu('Pause', (bonus ? 'Goldrunde' : 'Level ' + level) + ' · Münzen: ' + num(score), 'Weiter', () => { paused = false; $('menu').hidden = true; }); }
+  else { paused = false; $('menu').hidden = true; }
+}
+
+// ---------- input: one button for everything ----------
+addEventListener('keydown', e => {
+  const key = e.key.toLowerCase();
+  if (key === ' ' || key === 'arrowup' || key === 'enter' || key === 'w') {
+    if (e.repeat) return; e.preventDefault();
+    if (!$('menu').hidden) { if (performance.now() - menuAt > 600) $('go').click(); } else flip();
+  } else if (key === 'escape' || key === 'p') togglePause();
+});
+$('stage').addEventListener('pointerdown', e => { e.preventDefault(); flip(); });
+$('go').addEventListener('click', () => { audio(); goAction ? goAction() : startLevel(); });
+$('pause').addEventListener('click', togglePause);
+$('snd').addEventListener('click', () => { soundOn = !soundOn; $('snd').classList.toggle('off', !soundOn); if (soundOn) audio(); });
+KNIVES.forEach((n, i) => { const b = document.createElement('button'); b.dataset.i = i; b.textContent = n.n; b.addEventListener('click', () => { setKnife(i); for (const o of $('knives').children) o.classList.toggle('on', o === b); }); $('knives').appendChild(b); });
+{
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  const isFs = () => document.fullscreenElement || document.webkitFullscreenElement;
+  if (!req || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('fs').hidden = true;
+  $('fs').addEventListener('click', async () => {
+    try { if (isFs()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document); else await req.call(el); }
+    catch (e) { banner('Vollbild geht hier leider nicht.', 1.5); }
+  });
+}
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = portrait() ? 55 : 45; camera.updateProjectionMatrix(); scene.fog.near = (portrait() ? 25 : 17) + 2; scene.fog.far = scene.fog.near + 31; }
+addEventListener('resize', resize);
+
+// ---------- main update ----------
+const WHY = { 2: 'ball', 3: 'slider', 4: 'lift' }; // what the knife ran into
+function step(dt) { // one small physics step while playing
+  k.bcd -= dt;
+  {
+    if (!k.stuck) {
+      k.vy -= G * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.a += k.w * dt;
+      if (k.y > CEIL) { k.y = CEIL; k.vy = Math.min(k.vy, 0); }
+      sliceThings(true);
+      const hit = hitsSpike(k.x, k.y, k.a), over = onPlat(k.x);
+      if (hit) die(WHY[hit] || 'block');
+      else if (k.x >= wallX - 1.0) hitWall();
+      else if (k.fall || (!over && k.y < 0.55)) { // missed the platform: nothing helps any more, down it goes
+        k.fall = true; const next = Math.min(...plats.map(p => p[0]).filter(a => a > k.x - 0.3)); if (k.x > next - 0.25) { k.x = next - 0.25; k.vx = 0; }
+        if (k.y <= FLOOR + 0.45) { k.y = FLOOR + 0.45; die('floor'); }
+      }
+      else if (over && k.vy < 0 && k.y <= REST) { // the blade goes into the platform
+        k.y = REST; k.vx = 0; k.vy = 0; k.w = 0; k.stuck = true; k.target = -Math.PI / 2 + TAU * Math.round((k.a + Math.PI / 2) / TAU); sfx.thunk(); burst(k.x, 0.1, 0x9cc8ff, 4, 2.5);
+        if (cuts >= 4) { const extra = cuts; score += extra; hud(); pop('Super-Schnitt! +' + extra, P(k.x, 3, 0), 'gold'); }
+        const h2 = hitsSpike(k.x, k.y, -Math.PI / 2); if (h2) die(WHY[h2] || 'block');
+      }
+    } else { // standing in a platform: the blade still cuts, and a roller can still run into the knife
+      k.a += (k.target - k.a) * Math.min(1, dt * 22); sliceThings(false);
+      const hit = hitsSpike(k.x, k.y, k.a); if (hit) die(WHY[hit] || 'block');
+    }
+  }
+}
+function update(dt) {
+  for (const l of lifts) { const y = liftY(l, time); l.g.position.y = y; l.e.top = y + 0.86; }
+  for (const s of sliders) { s.x = s.cx + Math.sin(time * s.sp + s.ph) * s.rg; s.g.position.x = s.x; s.g.rotation.z = -(s.x - s.cx) / 0.6; }
+  if (mode === 'play') { // small steps, so a fast knife cannot pass through a thing between two frames
+    const n = Math.ceil(dt / 0.008) || 1, h = dt / n;
+    for (let i = 0; i < n && mode === 'play'; i++) step(h);
+  } else if (mode === 'dead') {
+    const gy = (cause !== 'floor' && onPlat(k.x) ? 0 : FLOOR) + 0.2;
+    endT += dt; k.vy -= G * dt; k.x += k.vx * dt; k.y = Math.max(gy, k.y + k.vy * dt); k.a += k.w * dt; if (k.y <= gy) { k.vx *= 0.9; k.w *= 0.9; }
+    if (endT > 1.1) {
+      mode = 'menu'; const again = '\nLevel ' + level + ' nochmal von vorn.\n\nTipp: ';
+      if (bonus) { // no second try in the gold round, but what you have collected is yours
+        total += score; bonus = false; save(); hud();
+        menu('Goldrunde vorbei!', (cause === 'floor' ? 'Das Messer ist auf die Straße gefallen.' : 'Das Messer hat die rosa Stacheln berührt.') + '\nDie ' + num(score) + ' Münzen, die du schon hattest, behältst du.\nGesamt: ' + num(total), 'Weiter zu Level ' + level, startLevel, true);
+      } else if (cause === 'floor') menu('Runtergefallen!', 'Das Messer ist auf die Straße gefallen.' + again + 'Zweimal schnell tippen, dann fliegt das Messer weiter – über die Lücke hinweg.', 'Nochmal', startLevel, true);
+      else menu('Autsch!', 'Das Messer hat die rosa Stacheln berührt.' + again + (cause === 'ball' ? 'Die Stachelkugeln hängen oben in der Luft. Flieg dort lieber tief!' : cause === 'slider' ? 'Die Stachelwalze rollt hin und her. Warte, bis sie wegrollt, dann spring schnell drüber!' : cause === 'lift' ? 'Die Stacheln in der Lücke fahren hoch und runter. Warte, bis sie unten sind, oder flieg hoch drüber!' : 'Zweimal schnell tippen, dann fliegt das Messer weiter – über die Stacheln hinweg.'), 'Nochmal', startLevel, true);
+    }
+  } else if (mode === 'won') {
+    endT += dt; k.a += (k.target - k.a) * Math.min(1, dt * 22);
+    for (const b of bands) if (b.hit) b.mesh.scale.x = 1 + Math.max(0, Math.sin(endT * 12)) * 0.06;
+    if (endT > 0.3 && endT < 1.6 && Math.random() < 0.3) burst(wallX + rnd(-1, 1), rnd(1, 8), pick(RAINBOW), 3, 6);
+    if (endT > 2.1) { mode = 'menu'; finishLevel(); }
+  }
+  for (const b of balls) if (b.moving) { b.y = b.y0 + Math.sin(time * 1.6 + b.ph) * 1.3; b.g.position.y = b.y; b.g.rotation.z += dt; }
+  for (const o of things) if (o.pops) { o.g.position.y = o.y + Math.sin(time * 2 + o.bob) * 0.08; if (o.coin) o.g.rotation.y += dt * 3; }
+  if (gem) for (const d of gem.children) d.rotation.y += dt * 2;
+  for (let i = pieces.length - 1; i >= 0; i--) {
+    const p = pieces[i]; p.t += dt; p.vy -= 22 * dt; p.g.position.x += p.vx * dt; p.g.position.y += p.vy * dt; p.g.rotation.z += p.vr * dt; p.g.rotation.y += p.vy2 * dt;
+    if (!p.low && p.vy < 0 && p.g.position.y < p.h + 0.3 && !onPlat(p.g.position.x)) p.low = true; // a piece that leaves the platform drops to the floor
+    const ph = p.h + (p.low ? FLOOR : 0);
+    if (p.g.position.y < ph && p.vy < 0) { p.g.position.y = ph; p.vy *= -0.3; p.vx *= 0.6; p.vr *= 0.5; }
+    if (p.t > 1.5) p.g.scale.setScalar(Math.max(0.01, 1 - (p.t - 1.5) * 3));
+    if (p.t > 1.83) { scene.remove(p.g); dispose(p.g); pieces.splice(i, 1); }
+  }
+  for (const m of parts) if (m.life > 0) { m.life -= dt; m.vy -= 16 * dt; m.position.x += m.vx * dt; m.position.y += m.vy * dt; m.visible = m.life > 0; }
+  knife.position.set(k.x, k.y, 0); knife.rotation.z = k.a;
+  // camera: from the side, a little ahead of the knife; on the last stretch it swings round behind the knife, so you look at the bonus wall from the front
+  shake -= dt; const sh = shake > 0 ? shake * 0.8 : 0, port = portrait();
+  camX += (Math.min(lead(), wallX - 1) - camX) * Math.min(1, dt * 5);
+  endF = clamp(endF + ((mode === 'won' || (mode === 'play' && k.x > wallX - 13) ? 1 : -1)) * dt * 1.4, 0, 1);
+  const e = endF * endF * (3 - 2 * endF), bx = Math.min(k.x - 7, wallX - (port ? 15.5 : 15));
+  camera.position.set(camX + (bx - camX) * e + rnd(-sh, sh), 4.1 + 1.5 * e + rnd(-sh, sh), (port ? 25 : 17) * (1 - e) + 2.2 * e);
+  camera.lookAt(camX + (wallX - camX) * e, 3.2 + 1.7 * e, 0);
+  $('bar').style.width = clamp(k.x / (wallX - 1) * 100, 0, 100) + '%';
+}
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = clamp((now - last) / 1000, 0, 0.033); last = now; // the first frame can carry a time from before the page was ready: never go backwards
+  if (!paused) { time += dt; update(dt); }
+  renderer.render(scene, camera);
+}
+resize(); setKnife(skin); buildLevel(); update(0);
+menu('Messer-Salto', $('mtext').textContent + (level > 1 ? '\n\nDu bist in Level ' + level + '.' : ''), level > 1 ? 'Weiter mit Level ' + level : "Los geht's!", startLevel, true);
+requestAnimationFrame(loop);
+}
+}
+</script>
+</body>
+</html>

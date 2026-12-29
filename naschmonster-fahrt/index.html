@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Naschmonster-Fahrt</title>
+<meta name="claude:search" content="Naschmonster-Fahrt ist ein endloses 3D-Fahrspiel fürs Handy, vom Fahrersitz aus gesehen. Wische nach links und rechts zum Lenken; das Lenkrad und die Hände des kleinen orangen Monsters drehen sich mit. Sammle Süßigkeiten für Punkte und fahr um Mauern und Bomben herum. Du hast drei Leben, und die Fahrt wird immer schneller. Eine bunte Süßigkeiten-Welt aus three.js.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Plan: the same candy world, now from the driver's seat. Soft low-poly pastels outside, a bright toy car inside. Sweets are bright, trouble is dark. One screen, the 3D view fills it. */
+  --ink:#2a1a3a; --sky:#7fcdea; --pink:#ff5fa2; --lemon:#ffd23f; --mint:#3ddbc0; --cream:#fff8ec;
+  --display:"Bagel Fat One","Arial Rounded MT Bold",system-ui,sans-serif;
+  --body:"Nunito",system-ui,sans-serif;
+  --halo:-2px -2px 0 #fff,2px -2px 0 #fff,-2px 2px 0 #fff,2px 2px 0 #fff,0 3px 0 #fff,0 -3px 0 #fff,3px 0 0 #fff,-3px 0 0 #fff;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{height:100dvh;touch-action:none}
+body{background:var(--sky);color:var(--ink);font:800 16px/1.3 var(--body);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;margin:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:relative;height:100%;overflow:hidden;background:linear-gradient(#7fcdea,#e6f7ea 42%,#c4efd0 42%)}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 70%,rgba(255,80,60,0) 30%,rgba(255,60,48,.75))}
+.flash.boom{background:radial-gradient(circle at 50% 70%,rgba(255,224,120,.95),rgba(255,122,47,.8) 45%,rgba(255,60,48,.6))}
+.hud{position:absolute;left:0;right:0;top:0;z-index:1;display:flex;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 10px calc(12px + env(safe-area-inset-left));pointer-events:none}
+.hearts{display:flex;gap:3px}
+.heart{width:30px;height:26px}
+.heart path{fill:#ff4d6d;stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round}
+.heart.off path{fill:rgba(255,255,255,.6)}
+.spd,.bst{margin-top:5px;font:800 14px/1 var(--body);letter-spacing:.3px;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+.hr{text-align:right}
+.score{font:400 34px/1 var(--display);font-variant-numeric:tabular-nums;text-shadow:var(--halo)}
+.banner{position:absolute;left:0;right:0;top:31%;text-align:center;font:400 32px/1 var(--display);color:var(--lemon);opacity:0;pointer-events:none;
+  text-shadow:-2px -2px 0 var(--ink),2px -2px 0 var(--ink),-2px 2px 0 var(--ink),2px 2px 0 var(--ink),0 3px 0 var(--ink),0 -3px 0 var(--ink),3px 0 0 var(--ink),-3px 0 0 var(--ink)}
+.banner.show{animation:ban 1.5s ease-out}
+@keyframes ban{0%{opacity:0;transform:translateY(10px) scale(.8)}15%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+.fl{position:absolute;top:60%;font:400 26px/1 var(--display);color:var(--pink);text-shadow:var(--halo);pointer-events:none;animation:rise .8s ease-out forwards}
+.fl.bad{color:#ff3b30;font-size:34px}
+@keyframes rise{from{opacity:1;transform:translate(-50%,0) scale(1.15)}to{opacity:0;transform:translate(-50%,-64px) scale(1)}}
+.bar{position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:3}
+.bar button{width:44px;height:44px;padding:8px;border-radius:50%;border:2.5px solid var(--ink);background:rgba(255,255,255,.82)}
+.bar svg{display:block;width:100%;height:100%;fill:var(--ink);stroke:var(--ink)}
+#mute.off .wave{display:none}
+#mute:not(.off) .slash{display:none}
+</style>
+<div id="stage">
+<canvas id="c" aria-label="Naschmonster-Fahrt Spiel"></canvas>
+<div class="flash" id="flash"></div>
+<div class="hud" id="hud" hidden>
+  <div>
+    <div class="hearts" id="hearts" aria-label="Leben">
+      <svg class="heart" viewBox="-15 -13 30 24" aria-hidden="true"><path d="M0 8C-13 -1-8 -11 0 -4C8 -11 13 -1 0 8Z"/></svg>
+      <svg class="heart" viewBox="-15 -13 30 24" aria-hidden="true"><path d="M0 8C-13 -1-8 -11 0 -4C8 -11 13 -1 0 8Z"/></svg>
+      <svg class="heart" viewBox="-15 -13 30 24" aria-hidden="true"><path d="M0 8C-13 -1-8 -11 0 -4C8 -11 13 -1 0 8Z"/></svg>
+    </div>
+    <div class="spd" id="spd">TEMPO 1</div>
+  </div>
+  <div class="hr"><div class="score" id="score">0</div><div class="bst" id="bst"></div></div>
+</div>
+<div class="banner" id="banner">Schneller!</div>
+<div id="floats"></div>
+<div class="bar">
+  <button type="button" id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1.5" stroke="none"/></svg></button>
+  <button type="button" id="mute" aria-label="Ton aus" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" stroke="none"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke-width="2" stroke-linecap="round"/><path class="slash" d="M15.5 9.5l5 5m0-5l-5 5" fill="none" stroke-width="2" stroke-linecap="round"/></svg></button>
+</div>
+
+<style>
+.ov{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(62px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));text-align:center;cursor:pointer;touch-action:manipulation;background:rgba(255,248,236,.62)}
+.ov.full{background:rgba(255,248,236,.84)}
+.ov h1,.ov h2{margin:0;font:400 clamp(36px,10.5vw,64px)/.92 var(--display);letter-spacing:.5px;text-shadow:3px 4px 0 var(--pink);text-wrap:balance}
+.ov h2{font-size:clamp(34px,10vw,56px)}
+.ov p{margin:0}
+.legend{display:grid;gap:6px;padding:10px 14px;border-radius:18px;background:rgba(255,255,255,.8)}
+.lg{display:flex;align-items:center;gap:10px;text-align:left;font-size:15px}
+.lg canvas{flex:none;display:block}
+#lg-good{width:148px;height:40px}
+#lg-bad{width:84px;height:40px}
+.how{font-size:17px;max-width:24ch;text-wrap:balance}
+.go{margin-top:4px;padding:12px 36px;border:3px solid var(--ink);border-radius:999px;background:var(--pink);color:#fff;font:400 26px/1 var(--display);letter-spacing:.5px;box-shadow:0 5px 0 var(--ink)}
+.go:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.best{font-size:15px;opacity:.85}
+.final{font:400 20px/1 var(--display)}
+.final b{display:block;font:400 clamp(64px,22vw,104px)/.95 var(--display);font-variant-numeric:tabular-nums;color:var(--pink);-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (max-height:460px){
+  .ov{gap:6px;padding-top:54px;padding-bottom:10px}
+  .ov h1{font-size:34px} .ov h1 br{display:none}
+  .legend{grid-auto-flow:column;gap:14px;padding:6px 12px}
+  .go{font-size:22px;padding:8px 28px}
+  .final b{font-size:56px}
+}
+</style>
+<style>
+#ov-start{justify-content:flex-start;padding-top:0}
+#ov-start::before{content:"";flex:0 0 25%}
+@media (max-height:460px){#ov-start::before{flex-basis:28%}}
+</style>
+<section class="ov" id="ov-start">
+  <h1>Naschmonster-<br>Fahrt</h1>
+  <div class="legend">
+    <div class="lg"><canvas id="lg-good" width="148" height="40" aria-hidden="true"></canvas><span>Süßes gibt Punkte</span></div>
+    <div class="lg"><canvas id="lg-bad" width="84" height="40" aria-hidden="true"></canvas><span>Mauern und Bomben kosten ein Leben</span></div>
+  </div>
+  <p class="how" id="how">Wische nach links und rechts zum Lenken.</p>
+  <button type="button" class="go" id="start">Losfahren</button>
+  <p class="best" id="startbest" hidden></p>
+</section>
+<section class="ov full" id="ov-over" hidden>
+  <h2>Spiel vorbei</h2>
+  <p class="final"><b id="final">0</b>Punkte</p>
+  <p class="best" id="bestline"></p>
+  <button type="button" class="go" id="again">Nochmal fahren</button>
+</section>
+<section class="ov full" id="ov-pause" hidden>
+  <h2>Pause</h2>
+  <button type="button" class="go" id="resume">Weiterfahren</button>
+</section>
+<section class="ov full" id="ov-nogl" hidden>
+  <h2>3D startet nicht</h2>
+  <p class="how">Die 3D-Grafik konnte nicht laden oder ist hier ausgeschaltet. Lade die Seite neu oder probier einen anderen Browser.</p>
+</section>
+<p class="sr" id="live" aria-live="polite"></p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+const TAU = Math.PI * 2, INK = '#2a1a3a';
+const KEY = 'sweet-tooth-drive-v1';
+const $ = id => document.getElementById(id);
+const stage = $('stage'), cv = $('c');
+const hot = window.claude && window.claude.hot;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+/* ---------- rules and tuning (plain numbers, no 3D in here) ---------- */
+const STEP = 1 / 120;
+const LANE_W = 1.6, XMAX = 3.4;                   // five lanes; how far the car can go to either side
+const CAR_HALF = 0.55;                            // half the car's width for hits
+const D_SPAWN = 85;                               // things pop in this far ahead
+const V_START = 38, ACC = V_START * 3.2 / 215;    // same speed-up curve as the runner, no top speed
+const LEVEL_STEP = V_START * 45 / 215;            // one "Faster!" every 14 seconds
+const LAT_MAX = 24, LAT_K = 14;                   // how fast the car can slide sideways, and how eagerly it follows the finger
+const LANE_T = 0.11;                              // seconds allowed per lane when the level makes you change lanes
+const CLEAR_T = 0.45;                             // no sweet this many seconds in front of a bomb in the same lane: it would hide it
+const POINTS = { candy: 10, lolly: 10, donut: 20, cupcake: 30 };
+const HIT = {                                     // r: sideways reach, a..b: depth window around the front bumper
+  sweet: { r: 1.0, a: -0.9, b: 0.6 },
+  bomb: { r: CAR_HALF + 0.32, a: -0.5, b: 0.5 },
+  wall: { r: CAR_HALF + 0.68, a: -0.4, b: 0.4 }
+};
+const laneX = l => (l - 2) * LANE_W;
+
+/* ---------- state ---------- */
+let state = 'ready';                              // ready | play | paused | over
+let score = 0, best = 0, lives = 3, time = 0, speed = V_START, baseSpeed = V_START, tier = 0, level = 1, speedMark = V_START;
+let carX = 0, carV = 0, targetX = 0, keyDir = 0;
+let invuln = 0, hurtT = 0, slowT = 0, chomp = 0, streak = 0, streakT = 0, overT = 0, overShown = false, newBest = false;
+let queue = [], pending = null, travel = 0, nextDist = 0, sinceHaz = 9, prevSafe = 31, lastPiece = null, seed = 1;
+let muted = false, shake = 0, steerVis = 0, tAnim = 0;
+const ents = [], events = [];
+
+function rand() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+const pickL = a => a[rand() * a.length | 0];
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rand() * (i + 1) | 0, t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+
+/* ---------- level: rows of things, spaced in seconds so they stay fair at any speed ---------- */
+const LOW = ['candy', 'lolly'], ALL = [0, 1, 2, 3, 4];
+const R = (dt, items) => ({ dt, items });
+const sw = (l, k) => ({ l, t: 'sweet', k: k || pickL(LOW) });
+const bm = l => ({ l, t: 'bomb', k: 'bomb' });
+const wl = l => ({ l, t: 'wall', k: 'wall' });
+const rl = () => rand() * 5 | 0;
+function wallRow(dt, safe, extra) {
+  const items = [];
+  for (let l = 0; l < 5; l++) if (safe.indexOf(l) < 0) items.push(wl(l));
+  return R(dt, extra ? items.concat(extra) : items);
+}
+function span(a, w) { const s = []; for (let i = 0; i < w; i++) s.push(a + i); return s; }
+
+function pLine() { const l = rl(), n = 4 + (rand() * 3 | 0), rows = []; for (let i = 0; i < n; i++) rows.push(R(i ? 0.17 : 0.3, [sw(l)])); return rows; }
+function pZig() {
+  let l = rl(), dir = rand() < 0.5 ? -1 : 1; const rows = [];
+  for (let i = 0; i < 6; i++) { rows.push(R(i ? 0.2 : 0.3, [sw(l)])); if (l + dir < 0 || l + dir > 4) dir = -dir; l += dir; }
+  return rows;
+}
+function pTreat() { return [R(0.3, [sw(rl(), 'cupcake')])]; }
+function pDonuts() { const a = rl(), b = (a + 2 + (rand() * 2 | 0)) % 5; return [R(0.3, [sw(a, 'donut')]), R(0.45, [sw(b, 'donut')])]; }
+function hBomb() {                                // a bomb beside a row of sweets
+  const l = rl(), s = l === 0 ? 1 : l === 4 ? 3 : l + (rand() < 0.5 ? -1 : 1);
+  return [R(0.3, [sw(s)]), R(0.17, [bm(l), sw(s)]), R(0.17, [sw(s)])];
+}
+function hBombs(n) {
+  const lanes = shuffle(ALL.slice()).slice(0, n), free = ALL.filter(x => lanes.indexOf(x) < 0);
+  return [R(0.3, lanes.map(bm).concat([sw(pickL(free))]))];
+}
+function hWallSide(k) {                           // a wall across one side of the road
+  const left = rand() < 0.5, safe = ALL.filter(l => left ? l >= k : l < 5 - k);
+  return [wallRow(0.3, safe, [sw(pickL(safe))])];
+}
+function hWallMid() { return [wallRow(0.3, [0, 4], [sw(rand() < 0.5 ? 0 : 4, 'donut')])]; }
+function hGate(w) {                               // a wall with one opening, w lanes wide
+  const safe = span(rand() * (6 - w) | 0, w);
+  return [wallRow(0.3, safe, [sw(pickL(safe), w === 1 ? 'donut' : undefined)])];
+}
+function hZigWalls(n, w) {                        // openings that jump from side to side
+  const rows = []; let a = rand() * (6 - w) | 0;
+  for (let i = 0; i < n; i++) {
+    const safe = span(a, w); rows.push(wallRow(0.3, safe, [sw(pickL(safe))]));
+    const opts = []; for (let b = 0; b <= 5 - w; b++) if (Math.abs(b - a) >= 2) opts.push(b);
+    a = pickL(opts);
+  }
+  return rows;
+}
+function hTunnel() {                              // three walls with the same narrow opening, sweets inside
+  const l = rl(), rows = [];
+  for (let i = 0; i < 3; i++) { rows.push(wallRow(i ? 0.34 : 0.3, [l], [sw(l)])); rows.push(R(0.17, [sw(l)])); }
+  return rows;
+}
+function hWallBomb() {                            // a two-lane opening with a bomb sitting in half of it
+  const a = rand() * 4 | 0, b = rand() < 0.5 ? a : a + 1;
+  return [wallRow(0.3, [a, a + 1], [bm(b), sw(b === a ? a + 1 : a)])];
+}
+function hField(n, k) {                           // several rows of bombs
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    const lanes = shuffle(ALL.slice()).slice(0, k), free = ALL.filter(x => lanes.indexOf(x) < 0);
+    rows.push(R(0.3, lanes.map(bm).concat(rand() < 0.7 ? [sw(pickL(free))] : [])));
+  }
+  return rows;
+}
+function hSlalom() {                              // weave left and right around a line of bombs
+  const c = 1 + (rand() * 3 | 0), rows = []; let side = rand() < 0.5 ? -1 : 1;
+  for (let i = 0; i < 4; i++) { rows.push(R(0.3, [bm(c), bm(c + side), sw(c - side)])); side = -side; }
+  return rows;
+}
+const H = {
+  bombs2: () => hBombs(2), bombs3: () => hBombs(3), side2: () => hWallSide(2), side3: () => hWallSide(3),
+  gate2: () => hGate(2), gate1: () => hGate(1), zig22: () => hZigWalls(2, 2), zig32: () => hZigWalls(3, 2), zig21: () => hZigWalls(2, 1),
+  field32: () => hField(3, 2), field43: () => hField(4, 3)
+};
+const DECK = [
+  [[3, pLine], [2, pZig], [0.8, pTreat], [3, hBomb], [2.5, H.side2], [1, H.bombs2]],
+  [[1.5, pLine], [1.5, pZig], [0.8, pTreat], [1, pDonuts], [2.5, hBomb], [2.5, H.bombs2], [1.5, H.side2], [1.5, H.side3], [1.5, hWallMid], [2, H.gate2]],
+  [[1.2, pLine], [1.2, pZig], [0.8, pTreat], [1, pDonuts], [1, hBomb], [2.5, H.bombs3], [1.5, H.side3], [1.5, hWallMid], [1.5, H.gate2], [1.5, H.gate1],
+   [2, H.zig22], [1.5, hWallBomb], [1.5, H.field32], [1.5, hSlalom]],
+  [[1, pLine], [1, pZig], [0.7, pTreat], [0.8, pDonuts], [0.8, hBomb], [1.9, H.bombs3], [1.2, hWallMid], [1, H.gate2], [1.8, H.gate1],
+   [1.5, H.zig32], [1.8, H.zig21], [1.3, hTunnel], [1.5, hWallBomb], [1.6, H.field43], [1.5, hSlalom]]
+];
+function nextPiece() {
+  const deck = DECK[tier];
+  let total = 0; for (const d of deck) total += d[0];
+  let fn = deck[0][1];
+  for (let tries = 0; tries < 3; tries++) {          // avoid the same piece twice in a row
+    let r = rand() * total;
+    for (const d of deck) { r -= d[0]; if (r <= 0) { fn = d[1]; break; } }
+    if (fn !== lastPiece) break;
+  }
+  lastPiece = fn;
+  const rows = fn();
+  for (let i = 1; i < rows.length; i++) for (const it of rows[i].items) if (it.t === 'bomb') {   // clear the view onto every bomb
+    let gap = 0;
+    for (let j = i; j > 0; j--) { gap += rows[j].dt; if (gap >= CLEAR_T) break; rows[j - 1].items = rows[j - 1].items.filter(o => o.t !== 'sweet' || o.l !== it.l); }
+  }
+  rows[0].dt += 0.25 - 0.1 * Math.min(1, time / 80) + rand() * 0.3;
+  return rows;
+}
+function worstShift(A, B) {                       // from the worst safe lane of one row, how many lanes to the nearest safe lane of the next
+  let worst = 0;
+  for (let a = 0; a < 5; a++) if (A >> a & 1) {
+    let near = 9;
+    for (let b = 0; b < 5; b++) if (B >> b & 1) near = Math.min(near, Math.abs(a - b));
+    worst = Math.max(worst, near);
+  }
+  return worst;
+}
+function pullRow() {
+  if (!queue.length) queue = nextPiece();
+  const r = queue.shift();
+  let mask = 31, haz = false;
+  for (const it of r.items) if (it.t !== 'sweet') { mask &= ~(1 << it.l); haz = true; }
+  if (haz && !mask) { r.items = r.items.filter(it => it.t === 'sweet' || it.l !== 2); mask = 4; }   // never close the whole road
+  if (haz) {                                      // enough time to get from any safe lane of the last trap to a safe lane of this one
+    const need = 0.5 - 0.14 * Math.min(1, time / 80) + LANE_T * worstShift(prevSafe, mask);
+    if (sinceHaz + r.dt < need) r.dt = need - sinceHaz;
+    sinceHaz = 0; prevSafe = mask;
+  } else sinceHaz += r.dt;
+  return r;
+}
+function emit(row, z) {
+  for (const it of row.items) ents.push({ t: it.t, kind: it.k, x: laneX(it.l), z, pz: z, born: time, ph: Math.random() * TAU });
+}
+
+/* ---------- one tick of the game ---------- */
+function collect(e) {
+  const pts = POINTS[e.kind];
+  score += pts; chomp = 0.25;
+  streak = streakT > 0 ? Math.min(streak + 1, 10) : 0; streakT = 1.1;
+  events.push({ t: 'pick', x: e.x, pts, kind: e.kind, streak });
+}
+function hit(e) {
+  lives--; invuln = 1.5; hurtT = 0.7; slowT = 0.6; streak = 0; streakT = 0;
+  events.push({ t: e.t === 'bomb' ? 'boom' : 'crash', x: e.x });
+  if (lives <= 0) {
+    state = 'over'; overT = 0; overShown = false;
+    newBest = score > best; if (newBest) { best = score; save(); }
+    events.push({ t: 'over' });
+  }
+}
+function danger(x) {                              // would a car at x be touching a wall or bomb right now?
+  for (const e of ents) {
+    if (e.t === 'sweet') continue;
+    const h = HIT[e.t];
+    if (e.z <= h.b && e.pz >= h.a && Math.abs(e.x - x) < h.r) return true;
+  }
+  return false;
+}
+function step(dt) {
+  time += dt;
+  baseSpeed = V_START + ACC * time;
+  if (slowT > 0) slowT -= dt;
+  speed = baseSpeed * (1 - 0.3 * Math.max(0, slowT) / 0.6);
+  tier = time < 9 ? 0 : time < 28 ? 1 : time < 55 ? 2 : 3;
+  if (baseSpeed - speedMark >= LEVEL_STEP) { speedMark += LEVEL_STEP; level++; events.push({ t: 'faster' }); }
+  if (invuln > 0) invuln -= dt;
+  if (hurtT > 0) hurtT -= dt;
+  if (chomp > 0) chomp -= dt;
+  if (streakT > 0) streakT -= dt;
+  if (events.length > 80) events.length = 0;
+
+  if (keyDir) targetX = clamp(targetX + keyDir * 16 * dt, -XMAX, XMAX);
+  carV = clamp((targetX - carX) * LAT_K, -LAT_MAX, LAT_MAX);
+  carX = clamp(carX + carV * dt, -XMAX, XMAX);
+
+  const dz = speed * dt;
+  for (let i = ents.length - 1; i >= 0; i--) {
+    const e = ents[i], h = HIT[e.t];
+    e.pz = e.z; e.z -= dz;
+    if (e.z <= h.b && e.pz >= h.a && Math.abs(e.x - carX) < h.r) {
+      if (e.t === 'sweet') { ents.splice(i, 1); collect(e); continue; }
+      if (invuln <= 0) { ents.splice(i, 1); hit(e); continue; }
+    }
+    if (e.z < -6) ents.splice(i, 1);
+  }
+  travel += dz;
+  spawnAhead();
+}
+function spawnAhead() {
+  while (travel >= nextDist) {
+    travel -= nextDist;
+    emit(pending, D_SPAWN - travel);
+    pending = pullRow();
+    nextDist = pending.dt * baseSpeed;
+  }
+}
+
+/* ---------- sound ---------- */
+let ac = null;
+function audioInit() {
+  if (muted) return;
+  try {
+    if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); }
+    if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+  } catch (e) {}
+}
+function tone(f, dur, type, vol, delay, slide) {
+  if (!ac || muted) return;
+  try {
+    const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(ac.destination);
+    o.start(t); o.stop(t + dur + 0.03);
+  } catch (e) {}
+}
+const sfx = {
+  pick(n) { const f = 660 * Math.pow(2, Math.min(n, 9) / 12); tone(f, 0.07, 'triangle', 0.11, 0); tone(f * 1.5, 0.1, 'triangle', 0.09, 0.06); },
+  crash() { tone(190, 0.28, 'sawtooth', 0.12, 0, 55); },
+  boom() { tone(120, 0.45, 'sawtooth', 0.16, 0, 35); tone(70, 0.5, 'square', 0.1, 0.02, 30); },
+  over() { tone(392, 0.16, 'triangle', 0.12, 0); tone(311, 0.16, 'triangle', 0.12, 0.17); tone(233, 0.3, 'triangle', 0.12, 0.34); },
+  faster() { tone(523, 0.08, 'square', 0.05, 0); tone(784, 0.12, 'square', 0.05, 0.09); }
+};
+
+/* ---------- small 2D drawings for the start screen ---------- */
+function ol(c, fill) { c.fillStyle = fill; c.fill(); c.lineWidth = 2.4; c.strokeStyle = INK; c.lineJoin = 'round'; c.stroke(); }
+function artCandy(c) {
+  for (const s of [-1, 1]) { c.beginPath(); c.moveTo(8 * s, 0); c.lineTo(17 * s, -8); c.lineTo(14 * s, 0); c.lineTo(17 * s, 8); c.closePath(); ol(c, '#ffd23f'); }
+  c.beginPath(); c.ellipse(0, 0, 10, 9, 0, 0, TAU); c.fillStyle = '#ff5fa2'; c.fill();
+  c.save(); c.clip(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(-11, 5); c.lineTo(1, -11); c.moveTo(-3, 11); c.lineTo(11, -5); c.stroke(); c.restore();
+  c.beginPath(); c.ellipse(0, 0, 10, 9, 0, 0, TAU); c.lineWidth = 2.4; c.strokeStyle = INK; c.stroke();
+}
+function artLolly(c) {
+  c.lineCap = 'round';
+  c.strokeStyle = INK; c.lineWidth = 6.4; c.beginPath(); c.moveTo(0, 4); c.lineTo(0, 16); c.stroke();
+  c.strokeStyle = '#fff'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(0, 4); c.lineTo(0, 16); c.stroke();
+  c.beginPath(); c.arc(0, -7, 11, 0, TAU); ol(c, '#3ddbc0');
+  c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.beginPath();
+  for (let a = 0; a <= TAU * 1.75; a += 0.3) { const r = 1 + a * 0.7, x = Math.cos(a) * r, y = -7 + Math.sin(a) * r; if (a) c.lineTo(x, y); else c.moveTo(x, y); }
+  c.stroke();
+}
+function artDonut(c) {
+  c.beginPath(); c.arc(0, 0, 13, 0, TAU); c.moveTo(4.5, 0); c.arc(0, 0, 4.5, 0, TAU, true); c.fillStyle = '#f0b469'; c.fill('evenodd');
+  c.beginPath();
+  for (let i = 0; i <= 24; i++) { const a = i / 24 * TAU, r = 10.4 + Math.sin(a * 6) * 1.3, x = Math.cos(a) * r, y = Math.sin(a) * r; if (i) c.lineTo(x, y); else c.moveTo(x, y); }
+  c.closePath(); c.moveTo(5.8, 0); c.arc(0, 0, 5.8, 0, TAU, true); c.fillStyle = '#9b6bff'; c.fill('evenodd');
+  c.lineWidth = 2.4; c.strokeStyle = INK;
+  c.beginPath(); c.arc(0, 0, 13, 0, TAU); c.stroke();
+  c.beginPath(); c.arc(0, 0, 4.5, 0, TAU); c.stroke();
+}
+function artCupcake(c) {
+  c.beginPath(); c.moveTo(-11, 2); c.lineTo(11, 2); c.lineTo(8, 17); c.lineTo(-8, 17); c.closePath(); ol(c, '#3ddbc0');
+  c.beginPath(); c.moveTo(-13, 3); c.bezierCurveTo(-17, -5, -9, -8, -8, -8); c.bezierCurveTo(-8, -14, -2, -16, 0, -16);
+  c.bezierCurveTo(2, -16, 8, -14, 8, -8); c.bezierCurveTo(9, -8, 17, -5, 13, 3); c.closePath(); ol(c, '#ff8cc0');
+  c.beginPath(); c.arc(0, -16, 3.2, 0, TAU); ol(c, '#ffd23f');
+}
+function artBomb(c) {
+  c.fillStyle = '#7a5a9e'; c.fillRect(-4, -13, 8, 6);
+  c.beginPath(); c.arc(0, 3, 12, 0, TAU); c.fillStyle = INK; c.fill();
+  c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.arc(-4, -1, 3, 0, TAU); c.fill();
+  c.strokeStyle = '#f0b469'; c.lineWidth = 2.2; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -13); c.quadraticCurveTo(2, -19, 8, -17); c.stroke();
+  c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(9, -17, 3.6, 0, TAU); c.fill();
+  c.fillStyle = '#ff7a2f'; c.beginPath(); c.arc(9.5, -17, 1.8, 0, TAU); c.fill();
+}
+function artWall(c) {
+  for (const x of [-9, 0, 9]) {
+    c.beginPath(); c.moveTo(x - 4, -12); c.lineTo(x, -19); c.lineTo(x + 4, -12); c.closePath(); c.fillStyle = INK; c.fill();
+    c.beginPath(); c.moveTo(x - 1.5, -16.4); c.lineTo(x, -19); c.lineTo(x + 1.5, -16.4); c.closePath(); c.fillStyle = '#c8f03c'; c.fill();
+  }
+  c.fillStyle = INK; c.fillRect(-15, -13, 30, 27);
+  c.fillStyle = '#7a5a9e'; c.fillRect(-15, 7, 30, 3);
+  c.fillStyle = '#fff';
+  for (const s of [-1, 1]) { c.beginPath(); c.ellipse(6 * s, -3, 4, 3.6, 0, 0, TAU); c.fill(); }
+  c.fillStyle = INK;
+  for (const s of [-1, 1]) {
+    c.beginPath(); c.moveTo(11 * s, -9); c.lineTo(s, -9); c.lineTo(s, -3); c.lineTo(11 * s, -6.5); c.closePath(); c.fill();
+    c.beginPath(); c.arc(5 * s, -2, 1.5, 0, TAU); c.fill();
+  }
+}
+function drawLegend() {
+  const paint = (id, items) => {
+    const el = $(id), d = Math.min(window.devicePixelRatio || 1, 3);
+    const w = el.clientWidth || el.width || 148, h = el.clientHeight || 40;
+    el.width = Math.round(w * d); el.height = Math.round(h * d);
+    const g = el.getContext('2d'); g.scale(d, d);
+    const stepX = w / items.length;
+    items.forEach((fn, i) => { g.save(); g.translate(stepX * (i + 0.5), h / 2); g.scale(0.9, 0.9); fn(g); g.restore(); });
+  };
+  paint('lg-good', [artCandy, artLolly, artDonut, artCupcake]);
+  paint('lg-bad', [g => { g.translate(0, 2); artWall(g); }, g => { g.translate(0, 3); artBomb(g); }]);
+}
+
+/* ---------- the 3D view ---------- */
+function makeView() {
+  const T = window.THREE;
+  if (!T) return null;
+  let renderer;
+  try { renderer = new T.WebGLRenderer({ canvas: cv, antialias: (window.devicePixelRatio || 1) < 2, powerPreference: 'high-performance' }); }
+  catch (e) { return null; }
+  if (!renderer.getContext()) return null;
+  renderer.autoClear = false; renderer.info.autoReset = false;
+
+  const FRONT = 2.3;                              // camera to front bumper
+  const EYE = 1.6;                                // driver's eye height: above every sweet, so nothing can hide behind one
+  const scene = new T.Scene(), cock = new T.Scene();
+  const cam = new T.PerspectiveCamera(75, 1, 0.1, 500), ccam = new T.PerspectiveCamera(75, 1, 0.05, 30);
+  cam.rotation.order = 'YXZ';
+  scene.fog = new T.Fog(0xe6f7ea, 50, 128);
+  {
+    const g = document.createElement('canvas'); g.width = 4; g.height = 256;
+    const x = g.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, '#7fcdea'); gr.addColorStop(0.4, '#e6f7ea'); gr.addColorStop(1, '#e6f7ea');
+    x.fillStyle = gr; x.fillRect(0, 0, 4, 256);
+    scene.background = new T.CanvasTexture(g);
+  }
+  scene.add(new T.HemisphereLight(0xffffff, 0xffe3c2, 0.72));
+  const sunL = new T.DirectionalLight(0xffffff, 0.33); sunL.position.set(-3, 8, 4); scene.add(sunL);
+  cock.add(new T.HemisphereLight(0xffffff, 0xffd9c2, 0.72));
+  const cockL = new T.DirectionalLight(0xffffff, 0.3); cockL.position.set(-2, 5, 4); cock.add(cockL);
+  /* one material for single meshes, one for batches, one unlit for confetti: every colour is baked into the mesh */
+  const mat = new T.MeshLambertMaterial({ vertexColors: true }), matI = new T.MeshLambertMaterial({ vertexColors: true });
+  const matP = new T.MeshBasicMaterial({ vertexColors: true });
+
+  /* tiny modelling kit: coloured parts merged into one mesh each */
+  const sph = new T.SphereGeometry(1, 14, 10), sphLo = new T.SphereGeometry(1, 10, 7), box = new T.BoxGeometry(1, 1, 1);
+  const cyl = (a, b, h, s) => new T.CylinderGeometry(a, b, h, s), cone = (r, h, s) => new T.ConeGeometry(r, h, s);
+  const torus = (Rr, r, a, b, arc) => new T.TorusGeometry(Rr, r, a, b, arc || TAU);
+  const P = (g, color, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) =>
+    ({ g, color, m: new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(sx, sy, sz)) });
+  function merge(parts) {
+    const pos = [], nor = [], col = [], c = new T.Color();
+    for (const p of parts) {
+      const g = p.g.index ? p.g.toNonIndexed() : p.g.clone();
+      g.applyMatrix4(p.m);
+      const A = g.attributes.position.array, N = g.attributes.normal.array;
+      c.set(p.color);
+      for (let i = 0; i < A.length; i += 3) { pos.push(A[i], A[i + 1], A[i + 2]); nor.push(N[i], N[i + 1], N[i + 2]); col.push(c.r, c.g, c.b); }
+      g.dispose();
+    }
+    const out = new T.BufferGeometry();
+    out.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    out.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+    out.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    return out;
+  }
+  const HP = Math.PI / 2, WALLC = '#33224b', FUR = '#ff9838';
+  const wrap = cone(0.2, 0.28, 8), swirl = torus(0.15, 0.035, 6, 14);
+  const G = {
+    candy: merge([P(sph, '#ff5fa2', 0, 0, 0, 0.34, 0.3, 0.3), P(sph, '#ffffff', 0, 0, 0, 0.09, 0.31, 0.31),
+      P(wrap, '#ffd23f', 0.47, 0, 0, 1, 1, 1, 0, 0, HP), P(wrap, '#ffd23f', -0.47, 0, 0, 1, 1, 1, 0, 0, -HP)]),
+    lolly: merge([P(cyl(0.035, 0.035, 0.5, 6), '#ffffff', 0, -0.32, 0), P(sph, '#3ddbc0', 0, 0.12, 0, 0.3, 0.3, 0.11),
+      P(swirl, '#ffffff', 0, 0.12, 0.09), P(swirl, '#ffffff', 0, 0.12, -0.09)]),
+    donut: merge([P(torus(0.27, 0.13, 8, 18), '#f0b469'), P(torus(0.27, 0.135, 8, 18), '#9b6bff', 0, 0, 0.045, 1, 1, 0.6)]),
+    cupcake: merge([P(cyl(0.3, 0.21, 0.3, 10), '#3ddbc0', 0, -0.2, 0), P(sph, '#ff8cc0', 0, 0.02, 0, 0.33, 0.2, 0.33), P(sph, '#ff8cc0', 0, 0.2, 0, 0.24, 0.17, 0.24),
+      P(sph, '#ff8cc0', 0, 0.35, 0, 0.14, 0.13, 0.14), P(sph, '#ffd23f', 0, 0.5, 0, 0.08)]),
+    bomb: merge([P(sph, '#3b2a52', 0, 0, 0, 0.4), P(sph, '#9d8cc0', -0.15, 0.17, 0.3, 0.07), P(cyl(0.13, 0.13, 0.12, 8), '#7a5a9e', 0, 0.42, 0),
+      P(cyl(0.03, 0.03, 0.22, 5), '#f0b469', 0.03, 0.56, 0, 1, 1, 1, 0, 0, -0.35), P(sph, '#ffd23f', 0.08, 0.7, 0, 0.1), P(sph, '#ff7a2f', 0.1, 0.72, 0.05, 0.06)]),
+    wall: merge([P(box, WALLC, 0, 0.55, 0, 1.5, 1.1, 0.6), P(box, '#7a5a9e', 0, 0.26, 0, 1.52, 0.12, 0.62),
+      P(sph, '#ffffff', -0.3, 0.72, 0.3, 0.17, 0.16, 0.06), P(sph, '#ffffff', 0.3, 0.72, 0.3, 0.17, 0.16, 0.06),
+      P(sph, '#1a1026', -0.27, 0.69, 0.35, 0.07), P(sph, '#1a1026', 0.27, 0.69, 0.35, 0.07),
+      P(box, WALLC, -0.3, 0.88, 0.34, 0.42, 0.13, 0.08, 0, 0, -0.4), P(box, WALLC, 0.3, 0.88, 0.34, 0.42, 0.13, 0.08, 0, 0, 0.4),
+      P(box, '#ffffff', 0, 0.43, 0.31, 0.3, 0.05, 0.03)]
+      .concat([-0.5, 0, 0.5].map(x => P(cone(0.14, 0.32, 6), WALLC, x, 1.26, 0)), [-0.5, 0, 0.5].map(x => P(cone(0.065, 0.14, 6), '#c8f03c', x, 1.36, 0)))),
+    cane: merge([P(cyl(0.12, 0.12, 2.4, 7), '#ffffff', 0, 1.2, 0), P(torus(0.4, 0.12, 6, 10, Math.PI), '#ffffff', 0.4, 2.4, 0)]
+      .concat([0.4, 1.0, 1.6, 2.2].map(y => P(cyl(0.127, 0.127, 0.22, 7), '#ff8fbd', 0, y, 0)))),
+    waffle: merge([P(cone(0.5, 1.6, 9), '#e8b56a', 0, 0.8, 0, 1, 1, 1, Math.PI, 0, 0)]),
+    sign: merge([P(cyl(0.04, 0.04, 1.35, 5), '#ff3b30', 0, 1.55, 0), P(cone(0.6, 0.9, 3), '#ff3b30', 0, 2.55, 0, 1, 1, 0.16),   // warning triangle on a pole, taller than any sweet
+      P(box, '#ffffff', 0, 2.6, 0, 0.11, 0.34, 0.3), P(sph, '#ffffff', 0, 2.27, 0, 0.07, 0.07, 0.16)]),
+    cloud: merge([P(sphLo, '#ffffff', -1.6, 0, 0, 1.3), P(sphLo, '#ffffff', 0, 0.5, 0, 1.8), P(sphLo, '#ffffff', 1.8, 0, 0, 1.4), P(sphLo, '#ffffff', 0.3, -0.3, 0.6, 1.5)])
+  };
+  function batch(geom, cap, material) {
+    const m = new T.InstancedMesh(geom, material || matI, cap);
+    m.frustumCulled = false; m.count = 0; m.userData.cap = cap; m.userData.n = 0;
+    scene.add(m);
+    return m;
+  }
+  const d = new T.Object3D();
+  function put(b) {                               // write the helper object's pose into the next free slot of a batch
+    if (b.userData.n >= b.userData.cap) return;
+    d.updateMatrix(); b.setMatrixAt(b.userData.n++, d.matrix);
+  }
+  const all = [];
+  const mk = (geom, cap, material) => { const b = batch(geom, cap, material); all.push(b); return b; };
+  const B = { candy: mk(G.candy, 64), lolly: mk(G.lolly, 64), donut: mk(G.donut, 48), cupcake: mk(G.cupcake, 32), bomb: mk(G.bomb, 64), wall: mk(G.wall, 96) };
+  const shadowB = mk(new T.CircleGeometry(1, 12).rotateX(-HP), 160, new T.MeshBasicMaterial({ color: 0x2a1a3a, transparent: true, opacity: 0.14, depthWrite: false }));
+  const dangerB = mk(new T.CircleGeometry(1, 20).rotateX(-HP), 64, new T.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.42, depthWrite: false }));
+  const signB = mk(G.sign, 64);
+  const beamB = mk(new T.CylinderGeometry(0.16, 0.16, 1, 6).translate(0, 0.5, 0), 64, new T.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.42, depthWrite: false }));
+  const TINTS = ['#ff9ec4', '#ffdc8f', '#a5e8bd', '#bdb0ff', '#9fdcf5'], PALE = ['#ffcfe0', '#fff3cf', '#cdf3dc', '#dcdcff'];
+  const dome = new T.SphereGeometry(1, 12, 6, 0, TAU, 0, HP);
+  const gumB = TINTS.map(c => mk(merge([P(dome, c)]), 26));
+  const ballB = TINTS.concat(PALE).map(c => mk(merge([P(sphLo, c)]), 24));
+  const caneB = mk(G.cane, 24), waffleB = mk(G.waffle, 24);
+  const cloudB = mk(G.cloud, 8, new T.MeshBasicMaterial({ color: 0xffffff, fog: false }));
+  const PCOL = ['#ff5fa2', '#ffd23f', '#3ddbc0', '#ffffff', '#33224b', '#ff7a2f', '#7a5a9e'];
+  const partB = PCOL.map(c => mk(merge([P(box, c)]), 60, matP));
+
+  /* road and ground, drawn onto small canvases */
+  function tex(w, h, paint) { const g = document.createElement('canvas'); g.width = w; g.height = h; paint(g.getContext('2d'), w, h); const t = new T.CanvasTexture(g); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); return t; }
+  const ROAD_W = 8.6, ROAD_L = 170, ROAD_TILE = 8, GROUND_TILE = 16;
+  const rr = (() => { let s = 5; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; })();
+  const roadTex = tex(256, 256, (x, w, h) => {
+    x.fillStyle = '#fff3dc'; x.fillRect(0, 0, w, h);
+    const sprinkle = ['#ffd9ea', '#fff0b8', '#d6f5e2', '#e3dcff'];
+    for (let i = 0; i < 46; i++) { x.fillStyle = sprinkle[i % 4]; x.beginPath(); x.arc(12 + rr() * (w - 24), rr() * h, 1.5 + rr() * 2, 0, TAU); x.fill(); }
+    const curb = 9, lane = (w - curb * 2) / 5;
+    x.fillStyle = '#ffa9cd'; for (let k = 1; k < 5; k++) x.fillRect(curb + lane * k - 2, 44, 4, 110);
+    for (const cx of [0, w - curb]) { x.fillStyle = '#ffffff'; x.fillRect(cx, 0, curb, h); x.fillStyle = '#ff7fb5'; x.fillRect(cx, 0, curb, h / 2); }
+  });
+  roadTex.repeat.set(1, ROAD_L / ROAD_TILE);
+  const groundTex = tex(256, 256, (x, w, h) => {
+    x.fillStyle = '#c4efd0'; x.fillRect(0, 0, w, h);
+    const dots = ['#ffffff', '#ffd9ea', '#fff0b8', '#aee5c0'];
+    for (let i = 0; i < 60; i++) { x.fillStyle = dots[i % 4]; x.beginPath(); x.arc(rr() * w, rr() * h, 2 + rr() * 3.5, 0, TAU); x.fill(); }
+  });
+  groundTex.repeat.set(700 / GROUND_TILE, ROAD_L / GROUND_TILE);
+  const road = new T.Mesh(new T.PlaneGeometry(ROAD_W, ROAD_L), new T.MeshBasicMaterial({ map: roadTex }));
+  road.rotation.x = -HP; road.position.set(0, 0, 5 - ROAD_L / 2); scene.add(road);
+  const ground = new T.Mesh(new T.PlaneGeometry(700, ROAD_L), new T.MeshBasicMaterial({ map: groundTex }));
+  ground.rotation.x = -HP; ground.position.set(0, -0.03, 5 - ROAD_L / 2); scene.add(ground);
+  const sun = new T.Mesh(new T.CircleGeometry(11, 28), new T.MeshBasicMaterial({ color: 0xfff6c9, fog: false })); sun.position.set(52, 62, -190); scene.add(sun);
+  const halo = new T.Mesh(new T.CircleGeometry(16, 28), new T.MeshBasicMaterial({ color: 0xfff6c9, fog: false, transparent: true, opacity: 0.4, depthWrite: false })); halo.position.set(52, 62, -191); scene.add(halo);
+
+  /* scenery that streams past and is reused */
+  const scen = [], clouds = [];
+  const side = () => Math.random() < 0.5 ? -1 : 1;
+  function place(o, z) {
+    o.z = z; o.ry = Math.random() * TAU; o.ci = Math.random() * 5 | 0;
+    if (o.k === 'gum') { o.x = side() * (5.6 + Math.random() * 11); o.s = 0.7 + Math.random() * 1.2; }
+    else if (o.k === 'cane') { o.x = side() * (5.3 + Math.random() * 7); o.s = 0.8 + Math.random() * 0.6; o.ry = (Math.random() - 0.5) * 0.8; }
+    else if (o.k === 'cone') { o.x = side() * (6.2 + Math.random() * 12); o.s = 0.9 + Math.random() * 0.8; }
+    else { o.x = side() * (34 + Math.random() * 70); o.s = 11 + Math.random() * 16; o.ci = 5 + (Math.random() * 4 | 0); }
+  }
+  for (let i = 0; i < 64; i++) { const o = { k: i < 26 ? 'gum' : i < 40 ? 'cane' : i < 54 ? 'cone' : 'hill' }; place(o, o.k === 'hill' ? -Math.random() * 200 + 20 : -Math.random() * 135 + 5); scen.push(o); }
+  for (let i = 0; i < 7; i++) clouds.push({ x: -110 + i * 36 + Math.random() * 14, y: 26 + Math.random() * 20, z: -130 - Math.random() * 60, s: 2.2 + Math.random() * 2.4 });
+  const parts = [];
+  function burst(x, y, z, cols, n, power) {
+    for (let i = 0; i < n; i++) {
+      if (parts.length >= 110) parts.shift();
+      const a = Math.random() * TAU, u = Math.random() * power;
+      parts.push({ x, y, z, vx: Math.cos(a) * u, vy: 1.5 + Math.random() * power, vz: Math.sin(a) * u * 0.6 - 1, t: 0, life: 0.45 + Math.random() * 0.35, c: cols[Math.random() * cols.length | 0], s: 0.07 + Math.random() * 0.09 });
+    }
+  }
+
+  /* the car, from the driver's seat: everything here sits in front of a second camera and is drawn on top */
+  const rig = new T.Group(); cock.add(rig);
+  const hood = new T.Mesh(merge([P(sph, '#ff5fa2', 0, 0, 0, 0.74, 0.2, 0.75), P(sph, '#ffffff', 0, 0.006, 0, 0.13, 0.202, 0.755)]), mat); rig.add(hood);
+  const dash = new T.Mesh(merge([P(cyl(0.5, 0.5, 6, 22), '#3ddbc0', 0, 0, 0, 1, 1, 1, 0, 0, HP), P(cyl(0.505, 0.505, 6, 22), '#2bb9a2', 0, 0, 0, 1, 1, 0.2, 0, 0, HP)]), mat); rig.add(dash);
+  const wheelPivot = new T.Group(); wheelPivot.rotation.x = -0.3; rig.add(wheelPivot);
+  const wheel = new T.Group(); wheelPivot.add(wheel);
+  wheel.add(new T.Mesh(merge([P(torus(1, 0.13, 8, 30), '#33224b'), P(box, '#4a3566', 0, -0.5, 0, 0.18, 1, 0.1), P(box, '#4a3566', -0.5, 0.02, 0, 1, 0.18, 0.1), P(box, '#4a3566', 0.5, 0.02, 0, 1, 0.18, 0.1),
+    P(cyl(0.3, 0.3, 0.2, 16), '#ffd23f', 0, 0, 0.05, 1, 1, 1, HP, 0, 0), P(sph, '#ff5fa2', 0, 0, 0.16, 0.13, 0.13, 0.06)]), mat));
+  const handG = merge([P(sph, FUR, 0, 0, 0, 0.3, 0.34, 0.3), P(sph, '#ffad5c', -0.17, 0.02, 0.2, 0.1, 0.21, 0.13), P(sph, '#ffad5c', 0, 0.02, 0.25, 0.1, 0.21, 0.13), P(sph, '#ffad5c', 0.17, 0.02, 0.2, 0.1, 0.21, 0.13)]);
+  const HAND_A = 1.0, hands = [-1, 1].map(s => { const h = new T.Mesh(handG, mat); h.position.set(s * Math.sin(HAND_A), Math.cos(HAND_A), 0.1); h.rotation.z = -s * HAND_A; wheel.add(h); return h; });
+  const armG = merge([P(cyl(1, 1, 1, 9), FUR)]), arms = [new T.Mesh(armG, mat), new T.Mesh(armG, mat)]; cock.add(arms[0], arms[1]);
+  const shoulders = [new T.Vector3(), new T.Vector3()], UP = new T.Vector3(0, 1, 0), va = new T.Vector3(), vb = new T.Vector3();
+  /* rear-view mirror with the driver's face in it */
+  const mirror = new T.Group(); rig.add(mirror);
+  mirror.add(new T.Mesh(merge([P(box, '#2a1a3a', 0, 0, 0, 1.06, 0.5, 0.04), P(box, '#cfeefc', 0, 0, 0.015, 0.98, 0.42, 0.03), P(box, '#2a1a3a', 0, 0.36, 0, 0.06, 0.26, 0.03),
+    P(sph, FUR, 0, -0.04, 0.05, 0.2, 0.185, 0.05), P(sph, '#ffc98a', 0, -0.1, 0.07, 0.11, 0.075, 0.04),
+    P(cone(0.035, 0.1, 6), FUR, -0.07, 0.15, 0.06, 1, 1, 1, 0, 0, 0.35), P(cone(0.035, 0.1, 6), FUR, 0, 0.17, 0.06), P(cone(0.035, 0.1, 6), FUR, 0.07, 0.15, 0.06, 1, 1, 1, 0, 0, -0.35),
+    P(sph, '#ffffff', -0.07, 0.02, 0.09, 0.062, 0.062, 0.03), P(sph, '#ffffff', 0.07, 0.02, 0.09, 0.062, 0.062, 0.03), P(box, '#ffffff', 0, -0.118, 0.1, 0.032, 0.036, 0.02)]), mat));
+  const dark = new T.MeshBasicMaterial({ color: 0x2a1a3a });
+  const pupils = [-1, 1].map(s => { const p = new T.Mesh(sphLo, dark); p.scale.setScalar(0.026); p.position.set(s * 0.07, 0.02, 0.118); mirror.add(p); return p; });
+  const xEyes = new T.Mesh(merge([-1, 1].reduce((a, s) => a.concat([P(box, INK, s * 0.07, 0.02, 0.125, 0.1, 0.02, 0.01, 0, 0, 0.78), P(box, INK, s * 0.07, 0.02, 0.125, 0.1, 0.02, 0.01, 0, 0, -0.78)]), [])), dark);
+  xEyes.visible = false; mirror.add(xEyes);
+  const mouthM = new T.Mesh(sphLo, new T.MeshBasicMaterial({ color: 0x5a1f3a })); mouthM.position.set(0, -0.088, 0.1); mirror.add(mouthM);
+
+  let wr = 0.17;
+  function layout(w, h) {                         // the wheel, dashboard and mirror are placed by angle, so they fit tall and wide screens
+    const aspect = w / h, wide = aspect < 1 ? 0 : aspect > 1.7 ? 1 : (aspect - 1) / 0.7, fov = 75 - wide * 17;   // wide: 0 on tall screens, 1 on wide ones
+    cam.fov = ccam.fov = fov; cam.aspect = ccam.aspect = aspect; cam.updateProjectionMatrix(); ccam.updateProjectionMatrix();
+    const vH = fov * Math.PI / 360, hH = Math.atan(Math.tan(vH) * aspect), DW = 0.62;
+    wr = DW * Math.tan(Math.min(0.75 * hH, 0.4 * vH));
+    const wy = -DW * Math.tan(0.98 * vH);
+    wheelPivot.position.set(0, wy, -DW); wheelPivot.scale.setScalar(wr);
+    dash.position.set(0, -0.95 * Math.tan(0.78 * vH) - 0.5, -0.95);
+    hood.position.set(0, -0.95, -1.4);
+    shoulders[0].set(-wr * 2.2, wy - wr * 2.2, -0.2); shoulders[1].set(wr * 2.2, wy - wr * 2.2, -0.2);
+    mirror.position.set(0, 0.9 * Math.tan((0.72 - 0.12 * wide) * vH), -0.9); mirror.scale.setScalar(Math.min(3.6 * Math.tan(0.13 * vH), 1.8 * Math.tan(0.46 * hH)));
+  }
+  function resize() {
+    const r = stage.getBoundingClientRect(), w = Math.max(200, r.width), h = Math.max(200, r.height);
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (w * h * dpr * dpr > 2.4e6) dpr = Math.sqrt(2.4e6 / (w * h));
+    renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
+    layout(w, h);
+  }
+  const backOut = x => { const k = x - 1; return 1 + 2.70158 * k * k * k + 1.70158 * k * k; };
+  let roadOff = 0, groundOff = 0;
+  function frame(dt, dz) {
+    roadOff = (roadOff + dz / ROAD_TILE) % 1; groundOff = (groundOff + dz / GROUND_TILE) % 1;
+    roadTex.offset.y = roadOff; groundTex.offset.y = groundOff;
+    for (const b of all) b.userData.n = 0;
+
+    /* sweets, bombs, walls: each pops up as it appears */
+    for (const e of ents) {
+      const zw = -(e.z + FRONT);
+      if (zw > 3) continue;
+      const age = time - e.born, k = age < 0.22 ? Math.max(0.02, backOut(age / 0.22)) : 1;
+      if (e.t === 'sweet') { d.position.set(e.x, 0.62 + Math.sin(tAnim * 3 + e.ph) * 0.06, zw); d.rotation.set(0, tAnim * 2.2 + e.ph, 0); d.scale.setScalar(1.15 * k); }
+      else if (e.t === 'bomb') {
+        const beat = Math.sin(tAnim * 9 + e.ph);
+        d.rotation.set(0, 0, 0);
+        d.position.set(e.x, 0.03, zw); d.scale.setScalar(0.66 * k * (1 + beat * 0.12)); put(dangerB);
+        d.position.set(e.x, 0, zw); d.scale.setScalar(1.15 * k * (1 + beat * 0.06)); put(signB);
+        d.position.set(e.x, 1.1, zw); d.scale.set(1 + beat * 0.25, 13 * k, 1 + beat * 0.25); put(beamB);
+        d.position.set(e.x, 0.52, zw); d.rotation.set(0, 0, beat * 0.12); d.scale.setScalar(1.3 * k * (1 + Math.sin(tAnim * 14 + e.ph) * 0.05));
+      }
+      else { d.position.set(e.x, 0, zw); d.rotation.set(0, 0, 0); d.scale.set(1, 1.25 * k, 1); }
+      put(B[e.kind]);
+      if (e.t !== 'wall') { d.position.set(e.x, 0.02, zw); d.rotation.set(0, 0, 0); d.scale.setScalar((e.t === 'bomb' ? 0.5 : 0.36) * k); put(shadowB); }
+    }
+
+    /* scenery */
+    for (const o of scen) {
+      o.z += dz;
+      if (o.k === 'hill') { if (o.z > 40) place(o, o.z - 230); } else if (o.z > 8) place(o, o.z - 142);
+      d.position.set(o.x, 0, o.z); d.rotation.set(0, o.ry, 0);
+      if (o.k === 'gum') { d.scale.set(o.s, o.s * 0.85, o.s); put(gumB[o.ci]); }
+      else if (o.k === 'cane') { d.scale.setScalar(o.s); put(caneB); }
+      else if (o.k === 'cone') { d.scale.setScalar(o.s); put(waffleB); d.position.y = 1.95 * o.s; d.scale.setScalar(0.62 * o.s); put(ballB[o.ci]); }
+      else { d.position.y = -o.s * 0.38; d.scale.setScalar(o.s); put(ballB[o.ci]); }
+    }
+    for (const c of clouds) {
+      c.x += dt * 0.6; if (c.x > 130) c.x = -130;
+      d.position.set(c.x, c.y, c.z); d.rotation.set(0, 0, 0); d.scale.setScalar(c.s); put(cloudB);
+    }
+
+    /* confetti */
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i]; p.t += dt;
+      if (p.t >= p.life) { parts.splice(i, 1); continue; }
+      p.vy -= 9 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      d.position.set(p.x, p.y, p.z); d.rotation.set(p.t * 9, p.t * 7, 0); d.scale.setScalar(p.s * (1 - p.t / p.life * 0.6)); put(partB[p.c]);
+    }
+    for (const b of all) { b.count = b.userData.n; b.instanceMatrix.needsUpdate = true; }
+
+    /* camera, wheel, hands, mirror */
+    const sh = Math.max(0, shake);
+    cam.position.set(carX + (Math.random() - 0.5) * sh * 0.5, EYE + (Math.random() - 0.5) * sh * 0.35, 0.3);
+    cam.rotation.set(-0.15, -steerVis * 0.05, -steerVis * 0.045);
+    rig.position.set((Math.random() - 0.5) * sh * 0.03, (Math.random() - 0.5) * sh * 0.03, 0);
+    rig.rotation.z = steerVis * 0.02;
+    wheel.rotation.z = -steerVis * 1.7;
+    cock.updateMatrixWorld();
+    for (let i = 0; i < 2; i++) {
+      hands[i].getWorldPosition(vb); va.copy(shoulders[i]).applyMatrix4(rig.matrixWorld);
+      const arm = arms[i]; vb.sub(va); const len = vb.length();
+      arm.position.copy(va).addScaledVector(vb, 0.5); arm.quaternion.setFromUnitVectors(UP, vb.normalize()); arm.scale.set(wr * 0.2, len, wr * 0.2);
+    }
+    const hurt = hurtT > 0 || state === 'over';
+    xEyes.visible = hurt; pupils[0].visible = pupils[1].visible = !hurt;
+    for (let i = 0; i < 2; i++) pupils[i].position.x = (i ? 0.07 : -0.07) + steerVis * 0.022;
+    const open = hurt ? 0.8 : chomp > 0 ? Math.abs(Math.sin(chomp * 26)) : 0;
+    mouthM.scale.set(0.06, 0.012 + open * 0.045, 0.02);
+
+    renderer.info.reset();
+    renderer.clear();
+    renderer.render(scene, cam);
+    renderer.clearDepth();
+    renderer.render(cock, ccam);
+  }
+  resize();
+  return {
+    resize, frame,
+    pick(x) { burst(x, 0.9, -FRONT - 0.2, [0, 1, 2, 3], 8, 3.2); },
+    crash(x) { burst(x, 0.8, -FRONT - 0.2, [4, 4, 6, 3], 22, 5.5); },
+    boom(x) { burst(x, 0.6, -FRONT - 0.2, [1, 5, 5, 4, 3], 34, 8); },
+    info() { return { wheel: wheel.rotation.z, handY: hands.map(h => h.getWorldPosition(new T.Vector3()).y), handX: hands.map(h => h.getWorldPosition(new T.Vector3()).x), camX: cam.position.x, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; }
+  };
+}
+
+/* ---------- screens and HUD ---------- */
+let view = null, shown = { score: -1, lives: -1, level: -1, best: -1 };
+function show(id) { for (const k of ['ov-start', 'ov-over', 'ov-pause']) $(k).hidden = k !== id; }
+function hud() {
+  if (shown.score !== score) { shown.score = score; $('score').textContent = score; }
+  if (shown.level !== level) { shown.level = level; $('spd').textContent = 'TEMPO ' + level; }
+  if (shown.best !== best) { shown.best = best; $('bst').textContent = best > 0 ? 'REKORD ' + best : ''; }
+  if (shown.lives !== lives) { shown.lives = lives; const h = $('hearts').children; for (let i = 0; i < h.length; i++) h[i].setAttribute('class', i < lives ? 'heart' : 'heart off'); }
+}
+function floatText(txt, bad) {
+  const s = document.createElement('span');
+  s.className = bad ? 'fl bad' : 'fl'; s.textContent = txt; s.style.left = (50 + (Math.random() * 18 - 9)) + '%';
+  $('floats').appendChild(s);
+  setTimeout(() => s.remove(), 820);
+}
+function flash(boom) {
+  const f = $('flash');
+  f.className = boom ? 'flash boom' : 'flash';
+  f.style.transition = 'none'; f.style.opacity = boom ? '0.9' : '0.7';
+  void f.offsetWidth;
+  f.style.transition = 'opacity .55s ease-out'; f.style.opacity = '0';
+}
+function handleEvents() {
+  for (const ev of events) {
+    if (ev.t === 'pick') { sfx.pick(ev.streak); floatText('+' + ev.pts); if (view) view.pick(ev.x); }
+    else if (ev.t === 'crash') { sfx.crash(); shake = 0.45; flash(false); floatText('Autsch!', true); if (view) view.crash(ev.x); }
+    else if (ev.t === 'boom') { sfx.boom(); shake = 0.7; flash(true); floatText('Bumm!', true); if (view) view.boom(ev.x); }
+    else if (ev.t === 'faster') { sfx.faster(); const b = $('banner'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
+    else if (ev.t === 'over') sfx.over();
+  }
+  events.length = 0;
+}
+function startGame() {
+  if (!view && window.THREE) return;
+  audioInit();
+  ents.length = 0; events.length = 0;
+  score = 0; lives = 3; time = 0; speed = baseSpeed = speedMark = V_START; tier = 0; level = 1;
+  carX = 0; carV = 0; targetX = 0; keyDir = 0;
+  invuln = 0; hurtT = 0; slowT = 0; chomp = 0; streak = 0; streakT = 0; shake = 0;
+  seed = (Math.random() * 4294967296) >>> 0;
+  queue = [R(0.3, [sw(2)]), R(0.17, [sw(2)]), R(0.17, [sw(2)]), R(0.17, [sw(2)])];
+  sinceHaz = 9; prevSafe = 31; lastPiece = null; travel = 0;
+  pending = pullRow(); nextDist = 0.6 * V_START;
+  travel = 45; spawnAhead();                      // the first sweets are already on the road
+  state = 'play'; show(null); $('hud').hidden = false; $('pause').hidden = false;
+  hud(); startLoop();
+}
+function showOver() {
+  overShown = true;
+  $('final').textContent = score;
+  $('bestline').textContent = (newBest && score > 0 ? 'Neuer Rekord!' : 'Rekord ' + best) + ' \u00b7 Tempo-Stufe ' + level;
+  $('live').textContent = 'Spiel vorbei. ' + score + ' Punkte.';
+  $('pause').hidden = true;
+  show('ov-over');
+}
+function pause() {
+  if (state !== 'play') return;
+  state = 'paused'; keyDir = 0; dragId = null;
+  show('ov-pause'); $('pause').hidden = true;
+  stopLoop();
+}
+function resume() {
+  if (state !== 'paused') return;
+  state = 'play'; show(null); $('pause').hidden = false;
+  startLoop();
+}
+function setMuteUI() {
+  const b = $('mute');
+  b.classList.toggle('off', muted);
+  b.setAttribute('aria-pressed', String(muted));
+  b.setAttribute('aria-label', muted ? 'Ton an' : 'Ton aus');
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ best, muted })); } catch (e) {}
+  if (hot && hot.snapshot) hot.snapshot(() => ({ best, muted }));
+}
+
+/* ---------- loop ---------- */
+let raf = 0, last = 0;
+function loop(ts) {
+  raf = requestAnimationFrame(loop);
+  if (!last) last = ts;
+  let dt = (ts - last) / 1000; last = ts;
+  if (dt > 0.1) dt = 0.1;
+  if (dt <= 0) return;
+  let dz = 6 * dt;
+  if (state === 'play') {
+    const n = Math.max(1, Math.ceil(dt / STEP)), sub = dt / n;
+    for (let i = 0; i < n && state === 'play'; i++) step(sub);
+    dz = speed * dt;
+  } else if (state === 'over') {
+    overT += dt; speed *= Math.max(0, 1 - 4 * dt); dz = speed * dt;
+    for (const e of ents) { e.pz = e.z; e.z -= dz; }
+    if (hurtT > 0) hurtT -= dt;
+    if (!overShown && overT > 0.7) showOver();
+  } else carV = 0;
+  tAnim += dt;
+  if (shake > 0) shake -= dt;
+  steerVis += (clamp(carV / 10, -1, 1) - steerVis) * Math.min(1, dt * 12);   // the wheel shows how hard the car is sliding sideways
+  handleEvents();
+  if (state !== 'ready') hud();
+  if (view) view.frame(dt, dz);
+}
+function startLoop() { if (!raf) { last = 0; raf = requestAnimationFrame(loop); } }
+function stopLoop() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+
+/* ---------- input: drag to steer ---------- */
+let dragId = null, dragX0 = 0, dragCar0 = 0;
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (state !== 'play') return;
+  dragId = e.pointerId; dragX0 = e.clientX; dragCar0 = carX;
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+});
+cv.addEventListener('pointermove', e => {
+  if (state !== 'play' || e.pointerId !== dragId) return;
+  const w = stage.clientWidth || 390;
+  targetX = clamp(dragCar0 + (e.clientX - dragX0) * (2 * XMAX) / (0.6 * w), -XMAX, XMAX);
+});
+const endDrag = e => { if (e.pointerId === dragId) dragId = null; };
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
+for (const t of ['contextmenu', 'selectstart', 'gesturestart']) document.addEventListener(t, e => e.preventDefault());
+const KEYS = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
+const held = {};
+document.addEventListener('keydown', e => {
+  if (KEYS[e.code]) { e.preventDefault(); held[e.code] = 1; keyDir = KEYS[e.code]; return; }
+  if (e.repeat) return;
+  if (e.code === 'Space' || e.code === 'Enter') {
+    e.preventDefault();
+    if (state === 'ready') startGame(); else if (state === 'paused') resume(); else if (state === 'over' && overT > 1.1) startGame();
+  } else if (e.code === 'Escape' || e.code === 'KeyP') { if (state === 'play') pause(); else resume(); }
+});
+document.addEventListener('keyup', e => {
+  if (!KEYS[e.code]) return;
+  delete held[e.code];
+  keyDir = held.ArrowLeft || held.KeyA ? -1 : held.ArrowRight || held.KeyD ? 1 : 0;
+});
+$('ov-start').addEventListener('click', startGame);
+$('ov-over').addEventListener('click', () => { if (overT > 1.1) startGame(); });
+$('ov-pause').addEventListener('click', resume);
+$('pause').addEventListener('click', pause);
+$('mute').addEventListener('click', () => { muted = !muted; setMuteUI(); save(); if (!muted) audioInit(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { pause(); stopLoop(); }
+  else if (state !== 'paused') startLoop();
+});
+let resizeQueued = false;
+function queueResize() { if (!resizeQueued) { resizeQueued = true; requestAnimationFrame(() => { resizeQueued = false; if (view) { view.resize(); if (!raf) view.frame(0.0001, 0); } }); } }
+if (window.ResizeObserver) new ResizeObserver(queueResize).observe(stage);
+window.addEventListener('resize', queueResize);
+
+/* ---------- boot ---------- */
+function boot(d) {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (s) { if (Number.isFinite(s.best)) best = s.best; muted = !!s.muted; }
+  } catch (e) {}
+  if (d && Number.isFinite(d.best)) best = Math.max(best, d.best);
+  if (d && typeof d.muted === 'boolean') muted = d.muted;
+  if (hot && hot.snapshot) hot.snapshot(() => ({ best, muted }));
+  setMuteUI();
+  if (best > 0) { $('startbest').textContent = 'Rekord ' + best; $('startbest').hidden = false; }
+  if (!(window.matchMedia && matchMedia('(pointer: coarse)').matches)) $('how').textContent = 'Lenke mit den Pfeiltasten oder ziehe mit der Maus. Leertaste startet.';
+  drawLegend();
+  try { view = makeView(); } catch (e) { view = null; }
+  if (!view && typeof window.__noView === 'undefined') { show(null); $('ov-nogl').hidden = false; return; }
+  startLoop();
+}
+if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>
