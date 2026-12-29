@@ -60,6 +60,12 @@ body.pad #hint{bottom:calc(172px + env(safe-area-inset-bottom))}
 @media (orientation:landscape) and (max-height:500px){#menu{padding:max(8px,env(safe-area-inset-top)) calc(172px + env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) calc(92px + env(safe-area-inset-left))}.card{max-width:520px;padding:14px 18px 16px;border-radius:24px}h1{font-size:30px;margin-bottom:6px}.card p{font-size:16px;line-height:1.35}.row{margin-top:10px}#go{min-height:52px;font-size:22px}.tiles{margin-top:10px;gap:8px;grid-template-columns:repeat(3,1fr)}.tiles button{min-height:46px;font-size:15px;line-height:1.1}body.pad #hint{bottom:calc(14px + env(safe-area-inset-bottom));max-width:calc(100vw - 400px)}}
 @media (prefers-reduced-motion:reduce){.pop{animation-duration:.01s}#banner{transition:none}}
 </style>
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Spiele">
+<script src="../app.js" defer></script>
 </head>
 <body>
 <div id="stage"></div>

@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Unsere Spiele</title>
 <meta name="description" content="Unsere selbst gemachten Spiele zum Spielen im Browser, am Handy und am Computer.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#2f86f0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Spiele">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
@@ -60,6 +67,22 @@ h2{margin:0; font-size:24px; line-height:1.15; font-weight:700}
   font-weight:600; font-size:18px; box-shadow:0 4px 0 var(--sun-dark);
 }
 .play svg{width:18px; height:18px; fill:currentColor}
+.install{
+  max-width:1100px; margin:0 auto 22px; display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+  background:linear-gradient(135deg,#5bc0f8,#2f86f0); color:#fff; border-radius:22px; padding:14px 16px; box-shadow:0 6px 0 #1f5fb0;
+}
+.install img{width:56px; height:56px; border-radius:14px; flex:none; box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.install .msg{flex:1 1 200px; display:flex; flex-direction:column; gap:2px; font-size:16.5px; line-height:1.35}
+.install .msg b{font-size:20px}
+.install .share{display:inline-block; width:20px; height:20px; vertical-align:-4px; margin:0 2px}
+.install[data-kind="ios"] [data-install], .install[data-kind="ios"] .not-ios, .install[data-kind="button"] .ios{display:none}
+.install .btns{display:flex; gap:8px; align-items:center; margin-left:auto}
+.install button{font:600 18px Fredoka,system-ui,sans-serif; border:0; border-radius:999px; min-height:44px; cursor:pointer; -webkit-tap-highlight-color:transparent}
+.install [data-install]{background:var(--sun); color:#2b1d0e; padding:0 20px; box-shadow:0 4px 0 var(--sun-dark)}
+.install [data-close]{background:rgba(255,255,255,.22); color:#fff; width:44px; padding:0; font-size:24px; line-height:1}
+.install button:focus-visible{outline:3px solid #fff; outline-offset:2px}
+footer a{color:inherit}
+[hidden]{display:none!important}
 footer{max-width:1100px; margin:30px auto 0; text-align:center; color:var(--soft); font-size:15px}
 @media (prefers-reduced-motion: reduce){ .card{transition:none} .card:hover{transform:none} }
 </style>
@@ -70,9 +93,22 @@ footer{max-width:1100px; margin:30px auto 0; text-align:center; color:var(--soft
   <p>Alle Spiele haben wir selbst gemacht. Du kannst sie am Handy, am Tablet und am Computer spielen. Tippe auf ein Spiel und leg los!</p>
 </header>
 <main>
+  <div id="install" class="install" hidden role="region" aria-label="App installieren">
+    <img src="icons/icon-192.png" alt="" width="56" height="56">
+    <div class="msg">
+      <b>Hol dir die Spiele als App!</b>
+      <span class="not-ios">Dann sind alle Spiele mit einem Tipp auf deinem Startbildschirm – und sie gehen auch ohne Internet.</span>
+      <span class="ios">Tippe unten auf <svg class="share" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4M6 11H5v10h14V11h-1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg> <b style="font-size:inherit">Teilen</b> und dann auf <b style="font-size:inherit">„Zum Home-Bildschirm“</b>.</span>
+    </div>
+    <div class="btns">
+      <button type="button" data-install>Installieren</button>
+      <button type="button" data-close aria-label="Schließen">×</button>
+    </div>
+  </div>
   <ul id="games"></ul>
 </main>
-<footer>Selbst gemacht mit viel Fantasie und ein bisschen Hilfe von Claude.</footer>
+<footer>Selbst gemacht mit viel Fantasie und ein bisschen Hilfe von Claude.<br><a id="install-again" href="#" hidden>Als App installieren</a></footer>
+<script src="app.js"></script>
 
 <script>
 const GAMES = [
