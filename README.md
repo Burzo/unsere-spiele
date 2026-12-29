@@ -1,8 +1,10 @@
 Unsere Spiele
 =============
 
-Selbst gemachte Spiele zum Spielen im Browser, am Handy und am Computer:
-https://burzo.github.io/unsere-spiele/
+Ich habe diese Spiele für meine kleinen Schwestern gemacht, damit sie sie am Handy spielen können.
+*I made these games for my little sisters to play.*
+
+Zum Spielen: https://burzo.github.io/unsere-spiele/
 
 Die Startseite ist `index.html`, jedes Spiel liegt in einem eigenen Ordner.
 Die Seite ist eine Web-App: Am Handy kann man sie auf den Startbildschirm legen,
